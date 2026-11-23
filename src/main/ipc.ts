@@ -11,7 +11,7 @@ import type { DownloadQueue } from './queue'
 import type { Sniffer } from './sniffer/sniffer'
 import type { Store } from './store'
 import { assertHttpUrl, assertId, sanitizeRequest, sanitizeSettingsPatch } from './validate'
-import { resolveTemplate } from './ytdlp/args'
+import { literalTemplate, resolveTemplate } from './ytdlp/args'
 
 export type IpcDeps = {
   getWindow: () => BrowserWindow | null
@@ -139,10 +139,10 @@ export function registerIpc(d: IpcDeps): void {
       }
       if (!req.outputDir) req.outputDir = settings.outputDir
       if (!req.template) {
-        req.template = resolveTemplate(
-          settings,
-          req.source.kind === 'url' && req.source.playlistIndex !== undefined
-        )
+        req.template =
+          req.source.kind === 'sniffed'
+            ? literalTemplate(req.title)
+            : resolveTemplate(settings, req.source.playlistIndex !== undefined)
       }
       return { req, headers }
     })

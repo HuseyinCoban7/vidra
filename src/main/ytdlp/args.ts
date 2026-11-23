@@ -23,6 +23,22 @@ export function resolveTemplate(
   return fromPlaylist && !base.includes('/') ? `%(playlist_title)s/${base}` : base
 }
 
+/**
+ * Kullanıcının yazdığı başlıktan, yt-dlp çıktı şablonu üretir. Sniffer'dan gelen akışların
+ * kendi adı anlamsızdır (ör. "master"), bu yüzden dosya adı kullanıcının başlığından kurulur.
+ */
+export function literalTemplate(title: string): string {
+  const safe = title
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 150)
+    .replace(/[. ]+$/, '')
+    .replace(/%/g, '%%')
+  return `${safe || 'video'}.%(ext)s`
+}
+
 function headerArgs(headers?: Headers): string[] {
   const out: string[] = []
   for (const [name, value] of Object.entries(headers ?? {})) {

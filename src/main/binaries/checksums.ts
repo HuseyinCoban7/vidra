@@ -30,6 +30,8 @@ export function sha256File(path: string): Promise<string> {
     createReadStream(path)
       .on('error', reject)
       .on('data', (chunk) => hash.update(chunk))
-      .on('end', () => resolve(hash.digest('hex')))
+      // 'end' değil 'close': dosya tanıtıcısı kapanmadan çözülürse Windows'ta hemen ardından
+      // gelen silme/taşıma (kurulumda rename) aralıklı olarak EBUSY/ENOTEMPTY verir.
+      .on('close', () => resolve(hash.digest('hex')))
   })
 }

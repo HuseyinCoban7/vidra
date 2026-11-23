@@ -2,6 +2,7 @@ import {
   TEMPLATES,
   buildAnalyzeArgs,
   buildDownloadArgs,
+  literalTemplate,
   resolveTemplate
 } from '../../src/main/ytdlp/args'
 import type { DownloadRequest, Settings } from '../../src/shared/types'
@@ -68,6 +69,13 @@ test('audio-only mode', () => {
   expect(after(a, '-f')).toBe('ba/b')
   expect(after(a, '--audio-format')).toBe('m4a')
   expect(a).not.toContain('--merge-output-format')
+})
+
+test('literalTemplate turns a user title into a safe yt-dlp output template', () => {
+  expect(literalTemplate('A: B/C %d')).toBe('A_ B_C %%d.%(ext)s')
+  expect(literalTemplate('  Dizi  S01E01 ... ')).toBe('Dizi S01E01.%(ext)s')
+  expect(literalTemplate('   ')).toBe('video.%(ext)s')
+  expect(literalTemplate('x'.repeat(400))).toBe('x'.repeat(150) + '.%(ext)s')
 })
 
 test('final path is printed JSON-escaped because yt-dlp.exe ignores PYTHONUTF8', () => {
