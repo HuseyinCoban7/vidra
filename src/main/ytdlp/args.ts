@@ -111,8 +111,12 @@ export function buildDownloadArgs(
       if (req.maxHeight) a.push('-S', `res:${req.maxHeight}`)
     }
     a.push('--merge-output-format', req.container)
+    // --merge-output-format yalnız ayrı video+ses birleştirilirken etkilidir; tek akışlı indirme
+    // kendi kabında (.mp4) kalırdı. --remux-video kayıpsız (-c copy) olarak seçilen kaba çevirir.
+    a.push('--remux-video', req.container)
     if (req.subtitleLangs.length > 0) {
-      a.push('--write-subs')
+      // Bilerek --write-subs yok: açıkça verilirse yt-dlp gömdükten sonra yan dosyayı (.vtt) silmez.
+      // --embed-subs tek başına altyazıyı indirir, gömer ve geçici dosyayı temizler.
       if (req.autoSubs) a.push('--write-auto-subs')
       a.push('--sub-langs', req.subtitleLangs.join(','), '--embed-subs')
     }

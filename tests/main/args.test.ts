@@ -37,6 +37,15 @@ test('video+audio merge without re-encode', () => {
   expect(a).not.toContain('--recode-video')
 })
 
+test('single-stream downloads are still remuxed (stream copy) into the chosen container', () => {
+  // --merge-output-format yalnız birleştirme olunca etkili; tek akışlı indirme .mp4 olarak kalırdı.
+  expect(after(buildDownloadArgs({ ...base, audioFormatId: null }, ctx), '--remux-video')).toBe(
+    'mkv'
+  )
+  expect(after(buildDownloadArgs({ ...base, container: 'mp4' }, ctx), '--remux-video')).toBe('mp4')
+  expect(buildDownloadArgs({ ...base, mode: 'audio' }, ctx)).not.toContain('--remux-video')
+})
+
 test('video-only selection', () => {
   expect(after(buildDownloadArgs({ ...base, audioFormatId: null }, ctx), '-f')).toBe('137')
 })
@@ -60,8 +69,18 @@ test('quality rule for playlists', () => {
 test('subtitles embedded only when selected', () => {
   expect(buildDownloadArgs(base, ctx)).not.toContain('--embed-subs')
   const a = buildDownloadArgs({ ...base, subtitleLangs: ['tr', 'en'], autoSubs: true }, ctx)
-  expect(a).toEqual(expect.arrayContaining(['--write-subs', '--write-auto-subs', '--embed-subs']))
+  expect(a).toEqual(expect.arrayContaining(['--write-auto-subs', '--embed-subs']))
   expect(after(a, '--sub-langs')).toBe('tr,en')
+})
+
+test('subtitles are embedded without leaving a sidecar file', () => {
+  // Açık --write-subs verilirse yt-dlp gömdükten sonra .vtt/.srt yan dosyasını silmez.
+  const manual = buildDownloadArgs({ ...base, subtitleLangs: ['tr'], autoSubs: false }, ctx)
+  expect(manual).toContain('--embed-subs')
+  expect(manual).not.toContain('--write-subs')
+  expect(manual).not.toContain('--write-auto-subs')
+  const auto = buildDownloadArgs({ ...base, subtitleLangs: ['tr'], autoSubs: true }, ctx)
+  expect(auto).not.toContain('--write-subs')
 })
 
 test('audio-only mode', () => {
