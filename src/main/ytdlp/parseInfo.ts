@@ -10,8 +10,7 @@ type Raw = Record<string, unknown>
 
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
-const num = (v: unknown): number | null =>
-  typeof v === 'number' && Number.isFinite(v) ? v : null
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const desc = (a: number | null, b: number | null): number => (b ?? -1) - (a ?? -1)
 
 function parseSubtitles(info: Raw): SubtitleTrack[] {

@@ -1,0 +1,105 @@
+import type { DownloadRequest, Settings } from '../../shared/types'
+
+export const PROGRESS_PREFIX = 'VIDRA_PROGRESS '
+export const FILE_PREFIX = 'VIDRA_FILE '
+
+export const TEMPLATES = {
+  default: '%(title)s [%(id)s].%(ext)s',
+  series:
+    '%(series,playlist_title)s/%(series,playlist_title)s - S%(season_number|1)02dE%(episode_number,playlist_index)02d - %(episode,title)s.%(ext)s',
+  plain: '%(title)s.%(ext)s'
+} as const
+
+type Headers = Record<string, string>
+
+export function resolveTemplate(
+  s: Pick<Settings, 'templatePreset' | 'customTemplate'>,
+  fromPlaylist: boolean
+): string {
+  const base =
+    s.templatePreset === 'custom'
+      ? s.customTemplate.trim() || TEMPLATES.default
+      : TEMPLATES[s.templatePreset]
+  return fromPlaylist && !base.includes('/') ? `%(playlist_title)s/${base}` : base
+}
+
+function headerArgs(headers?: Headers): string[] {
+  const out: string[] = []
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (name.toLowerCase() === 'referer') out.push('--referer', value)
+    else out.push('--add-header', `${name}:${value}`)
+  }
+  return out
+}
+
+export function buildAnalyzeArgs(
+  url: string,
+  o: { headers?: Headers; denoPath: string }
+): string[] {
+  return [
+    '-J',
+    '--flat-playlist',
+    '--js-runtimes',
+    `deno:${o.denoPath}`,
+    ...headerArgs(o.headers),
+    '--',
+    url
+  ]
+}
+
+export function buildDownloadArgs(
+  req: DownloadRequest,
+  ctx: { ffmpegDir: string; denoPath: string; archivePath: string; headers?: Headers }
+): string[] {
+  const a: string[] = [
+    '--newline',
+    '--progress',
+    '--progress-template',
+    `download:${PROGRESS_PREFIX}%(progress)j`,
+    '--print',
+    `after_move:${FILE_PREFIX}%(filepath)s`,
+    '--ffmpeg-location',
+    ctx.ffmpegDir,
+    '--js-runtimes',
+    `deno:${ctx.denoPath}`,
+    '--windows-filenames',
+    '--trim-filenames',
+    '180',
+    '--continue',
+    '-P',
+    req.outputDir,
+    '-o',
+    req.template
+  ]
+
+  if (req.source.kind === 'url') {
+    a.push('--download-archive', ctx.archivePath)
+    if (req.source.playlistIndex !== undefined) {
+      a.push('--playlist-items', String(req.source.playlistIndex))
+    }
+  }
+  a.push(...headerArgs(ctx.headers))
+
+  if (req.mode === 'audio') {
+    a.push('-f', 'ba/b', '-x', '--audio-format', req.audioFormat, '--audio-quality', '0')
+  } else {
+    if (req.videoFormatId) {
+      a.push(
+        '-f',
+        req.audioFormatId ? `${req.videoFormatId}+${req.audioFormatId}` : req.videoFormatId
+      )
+    } else {
+      a.push('-f', 'bv*+ba/b')
+      if (req.maxHeight) a.push('-S', `res:${req.maxHeight}`)
+    }
+    a.push('--merge-output-format', req.container)
+    if (req.subtitleLangs.length > 0) {
+      a.push('--write-subs')
+      if (req.autoSubs) a.push('--write-auto-subs')
+      a.push('--sub-langs', req.subtitleLangs.join(','), '--embed-subs')
+    }
+  }
+
+  a.push('--', req.source.url)
+  return a
+}

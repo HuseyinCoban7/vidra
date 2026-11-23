@@ -1,0 +1,98 @@
+import {
+  TEMPLATES,
+  buildAnalyzeArgs,
+  buildDownloadArgs,
+  resolveTemplate
+} from '../../src/main/ytdlp/args'
+import type { DownloadRequest, Settings } from '../../src/shared/types'
+
+const ctx = { ffmpegDir: 'B', denoPath: 'B\\deno.exe', archivePath: 'A.txt' }
+const base: DownloadRequest = {
+  source: { kind: 'url', url: 'https://x/v' },
+  title: 't',
+  mode: 'av',
+  videoFormatId: '137',
+  audioFormatId: '140',
+  maxHeight: null,
+  container: 'mkv',
+  audioFormat: 'mp3',
+  subtitleLangs: [],
+  autoSubs: false,
+  outputDir: 'D',
+  template: TEMPLATES.default
+}
+const after = (a: string[], f: string): string => a[a.indexOf(f) + 1]
+
+test('url is last and after --', () => {
+  const a = buildDownloadArgs({ ...base, source: { kind: 'url', url: '-x' } }, ctx)
+  expect(a.slice(-2)).toEqual(['--', '-x'])
+  expect(buildAnalyzeArgs('https://x', { denoPath: 'd' }).slice(-2)).toEqual(['--', 'https://x'])
+})
+
+test('video+audio merge without re-encode', () => {
+  const a = buildDownloadArgs(base, ctx)
+  expect(after(a, '-f')).toBe('137+140')
+  expect(after(a, '--merge-output-format')).toBe('mkv')
+  expect(a).not.toContain('--recode-video')
+})
+
+test('video-only selection', () => {
+  expect(after(buildDownloadArgs({ ...base, audioFormatId: null }, ctx), '-f')).toBe('137')
+})
+
+test('quality rule for playlists', () => {
+  const a = buildDownloadArgs(
+    {
+      ...base,
+      videoFormatId: null,
+      audioFormatId: null,
+      maxHeight: 1080,
+      source: { kind: 'url', url: 'https://x/pl', playlistIndex: 4 }
+    },
+    ctx
+  )
+  expect(after(a, '-f')).toBe('bv*+ba/b')
+  expect(after(a, '-S')).toBe('res:1080')
+  expect(after(a, '--playlist-items')).toBe('4')
+})
+
+test('subtitles embedded only when selected', () => {
+  expect(buildDownloadArgs(base, ctx)).not.toContain('--embed-subs')
+  const a = buildDownloadArgs({ ...base, subtitleLangs: ['tr', 'en'], autoSubs: true }, ctx)
+  expect(a).toEqual(expect.arrayContaining(['--write-subs', '--write-auto-subs', '--embed-subs']))
+  expect(after(a, '--sub-langs')).toBe('tr,en')
+})
+
+test('audio-only mode', () => {
+  const a = buildDownloadArgs({ ...base, mode: 'audio', audioFormat: 'm4a' }, ctx)
+  expect(after(a, '-f')).toBe('ba/b')
+  expect(after(a, '--audio-format')).toBe('m4a')
+  expect(a).not.toContain('--merge-output-format')
+})
+
+test('always passes windows-safe filename flags', () => {
+  const a = buildDownloadArgs(base, ctx)
+  expect(a).toContain('--windows-filenames')
+  expect(after(a, '--trim-filenames')).toBe('180')
+})
+
+test('sniffed source: headers, no archive', () => {
+  const a = buildDownloadArgs(
+    {
+      ...base,
+      source: { kind: 'sniffed', streamId: 's', url: 'https://cdn/m.m3u8', pageUrl: 'https://p' }
+    },
+    { ...ctx, headers: { Referer: 'https://p', Cookie: 'a=1' } }
+  )
+  expect(after(a, '--referer')).toBe('https://p')
+  expect(after(a, '--add-header')).toBe('Cookie:a=1')
+  expect(a).not.toContain('--download-archive')
+})
+
+test('playlist downloads get playlist subfolder', () => {
+  const s = { templatePreset: 'default', customTemplate: '' } as Settings
+  expect(resolveTemplate(s, true)).toBe('%(playlist_title)s/' + TEMPLATES.default)
+  expect(resolveTemplate({ ...s, templatePreset: 'series' } as Settings, true)).toBe(
+    TEMPLATES.series
+  )
+})

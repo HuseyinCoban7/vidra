@@ -29,8 +29,18 @@ export type MediaInfo = {
   audioFormats: AudioFormat[]
   subtitles: SubtitleTrack[]
 }
-export type PlaylistEntry = { index: number; url: string; title: string; durationSec: number | null }
-export type PlaylistInfo = { kind: 'playlist'; url: string; title: string; entries: PlaylistEntry[] }
+export type PlaylistEntry = {
+  index: number
+  url: string
+  title: string
+  durationSec: number | null
+}
+export type PlaylistInfo = {
+  kind: 'playlist'
+  url: string
+  title: string
+  entries: PlaylistEntry[]
+}
 export type ErrorCode = 'unsupported' | 'login-required' | 'drm' | 'live' | 'network' | 'unknown'
 export type AnalyzeError = { kind: 'error'; code: ErrorCode; message: string }
 export type AnalyzeResult = MediaInfo | PlaylistInfo | AnalyzeError
@@ -61,13 +71,7 @@ export type Progress = {
   status: string
 }
 export type QueueStatus =
-  | 'queued'
-  | 'running'
-  | 'paused'
-  | 'done'
-  | 'skipped'
-  | 'failed'
-  | 'needs-recapture'
+  'queued' | 'running' | 'paused' | 'done' | 'skipped' | 'failed' | 'needs-recapture'
 export type QueueItem = {
   id: string
   request: DownloadRequest
