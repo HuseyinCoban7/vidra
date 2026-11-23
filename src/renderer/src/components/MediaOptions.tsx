@@ -4,10 +4,19 @@ import type {
   MediaInfo,
   Settings,
   Source,
-  SubtitleTrack
+  SubtitleTrack,
+  VideoFormat
 } from '../../../shared/types'
-import { audioLabel, dedupeAudio, dedupeVideo, formatDuration, videoLabel } from '../format'
+import {
+  audioLabel,
+  codecLabel,
+  dedupeAudio,
+  dedupeVideo,
+  formatBytes,
+  formatDuration
+} from '../format'
 import { tr } from '../i18n/tr'
+import { IconDownload, IconMusic } from './Icons'
 
 type Props = {
   info: MediaInfo
@@ -18,11 +27,23 @@ type Props = {
 
 const subKey = (s: SubtitleTrack): string => `${s.lang}|${s.auto ? 1 : 0}`
 
+/** `markAudio`: listede hem sesli hem sessiz biçim varsa sesli olanlar ayırt edilsin. */
+function frameText(f: VideoFormat, markAudio: boolean): { res: string; sub: string } {
+  const res = f.height ? `${f.height}p` : f.ext.toUpperCase()
+  const parts: string[] = []
+  if (f.fps && f.fps > 30) parts.push(`${Math.round(f.fps)} fps`)
+  if (f.vcodec) parts.push(codecLabel(f.vcodec))
+  if (markAudio && f.hasAudio) parts.push(tr.options.withAudio)
+  parts.push(f.sizeBytes !== null ? `~${formatBytes(f.sizeBytes)}` : tr.options.unknownSize)
+  return { res, sub: parts.join(' · ') }
+}
+
 export function MediaOptions({ info, source, settings, onQueue }: Props): React.JSX.Element {
   // Aynı görünen tekrarlar elenir (ör. YouTube aynı 240p H264 için birçok akış listeler).
   const videoFormats = useMemo(() => dedupeVideo(info.videoFormats), [info])
   const audioFormats = useMemo(() => dedupeAudio(info.audioFormats), [info])
   const noVideo = videoFormats.length === 0
+  const markAudio = videoFormats.some((f) => f.hasAudio) && videoFormats.some((f) => !f.hasAudio)
   const defaultAudio = (hasAudio: boolean | undefined): string =>
     hasAudio ? '' : (audioFormats[0]?.id ?? '')
 
@@ -87,132 +108,145 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
 
   return (
     <div className="stack">
-      <div className="card media-head">
-        {info.thumbnail && <img src={info.thumbnail} alt="" referrerPolicy="no-referrer" />}
-        <div className="grow">
-          <div className="row">
-            <strong className="grow">{info.title}</strong>
+      <section className="panel media">
+        {info.thumbnail ? (
+          <img src={info.thumbnail} alt="" referrerPolicy="no-referrer" />
+        ) : (
+          <div className="noimg" />
+        )}
+        <div>
+          <h2>{info.title}</h2>
+          <div className="meta">
+            {[formatDuration(info.durationSec), info.extractor].filter(Boolean).join('  ·  ')}
           </div>
-          <div className="muted">
-            {formatDuration(info.durationSec)} {info.extractor}
-          </div>
-          <label className="row" style={{ marginTop: 8 }}>
-            <span className="muted">{tr.options.titleLabel}</span>
-            <input
-              type="text"
-              className="grow"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
+          <label className="field">
+            <span>{tr.options.titleLabel}</span>
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
         </div>
-      </div>
+      </section>
 
       {!audioOnly && !noVideo && (
-        <div className="card">
-          <h3>{tr.options.video}</h3>
-          <div className="choices">
-            {videoFormats.map((f) => (
-              <label key={f.id}>
-                <input
-                  type="radio"
-                  name="video"
-                  checked={videoId === f.id}
-                  onChange={() => pickVideo(f.id)}
-                />
-                {videoLabel(f)}
-              </label>
-            ))}
+        <section className="panel">
+          <div className="panel-title">{tr.options.video}</div>
+          <div className="frames">
+            {videoFormats.map((f) => {
+              const t = frameText(f, markAudio)
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  className="frame"
+                  aria-pressed={videoId === f.id}
+                  onClick={() => pickVideo(f.id)}
+                >
+                  <span className="res">{t.res}</span>
+                  <span className="sub">{t.sub}</span>
+                </button>
+              )
+            })}
           </div>
-        </div>
+        </section>
       )}
 
       {!audioOnly && (ownAudioAllowed || audioFormats.length > 0) && (
-        <div className="card">
-          <h3>{tr.options.audio}</h3>
-          <div className="choices">
+        <section className="panel">
+          <div className="panel-title">{tr.options.audio}</div>
+          <div className="chips">
             {ownAudioAllowed && (
-              <label>
-                <input
-                  type="radio"
-                  name="audio"
-                  checked={audioId === ''}
-                  onChange={() => setAudioId('')}
-                />
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={audioId === ''}
+                onClick={() => setAudioId('')}
+              >
                 {tr.options.ownAudio}
-              </label>
+              </button>
             )}
             {audioFormats.map((f) => (
-              <label key={f.id}>
-                <input
-                  type="radio"
-                  name="audio"
-                  checked={audioId === f.id}
-                  onChange={() => setAudioId(f.id)}
-                />
+              <button
+                key={f.id}
+                type="button"
+                className="chip"
+                aria-pressed={audioId === f.id}
+                onClick={() => setAudioId(f.id)}
+              >
                 {audioLabel(f)}
-              </label>
+              </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {!audioOnly && (
-        <div className="card">
-          <h3>{tr.options.subtitles}</h3>
+        <section className="panel">
+          <div className="panel-title">
+            {tr.options.subtitles}
+            <span className="hint">{tr.options.subtitlesHint}</span>
+          </div>
           {info.subtitles.length === 0 ? (
             <span className="muted">{tr.options.noSubtitles}</span>
           ) : (
-            <div className="choices">
+            <div className="chips">
               {info.subtitles.map((s) => (
-                <label key={subKey(s)}>
-                  <input
-                    type="checkbox"
-                    checked={subs.has(subKey(s))}
-                    onChange={() => toggleSub(s)}
-                  />
+                <button
+                  key={subKey(s)}
+                  type="button"
+                  className="chip"
+                  aria-pressed={subs.has(subKey(s))}
+                  onClick={() => toggleSub(s)}
+                >
                   {s.name}
-                  {s.auto ? ` (${tr.options.auto})` : ''}
-                </label>
+                  {s.auto && <span className="tag">{tr.options.auto}</span>}
+                </button>
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      <div className="card row wrap">
+      <div className="actionbar">
         {!audioOnly && (
-          <label className="row">
-            <span className="muted">{tr.options.container}</span>
-            <select
-              value={container}
-              onChange={(e) => setContainer(e.target.value as 'mkv' | 'mp4')}
-            >
-              <option value="mkv">MKV</option>
-              <option value="mp4">MP4</option>
-            </select>
-          </label>
+          <div className="segmented" role="group" aria-label={tr.options.container}>
+            {(['mkv', 'mp4'] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={container === c}
+                onClick={() => setContainer(c)}
+              >
+                {c.toUpperCase()}
+              </button>
+            ))}
+          </div>
         )}
-        <label className="check">
+        <label className="switch">
           <input
             type="checkbox"
             checked={audioOnly}
             disabled={noVideo}
             onChange={(e) => setAudioOnly(e.target.checked)}
           />
+          <IconMusic size={16} />
           {tr.options.audioOnly}
         </label>
         {audioOnly && (
-          <select
-            value={audioFormat}
-            onChange={(e) => setAudioFormat(e.target.value as 'mp3' | 'm4a')}
-          >
-            <option value="mp3">MP3</option>
-            <option value="m4a">M4A</option>
-          </select>
+          <div className="segmented" role="group" aria-label={tr.settings.audioFormat}>
+            {(['mp3', 'm4a'] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={audioFormat === c}
+                onClick={() => setAudioFormat(c)}
+              >
+                {c.toUpperCase()}
+              </button>
+            ))}
+          </div>
         )}
         <span className="grow" />
-        <button className="primary" disabled={busy} onClick={() => void submit()}>
+        <button className="btn btn-primary btn-big" disabled={busy} onClick={() => void submit()}>
+          <IconDownload size={18} />
           {busy ? tr.options.adding : tr.options.download}
         </button>
       </div>

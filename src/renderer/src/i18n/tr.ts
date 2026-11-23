@@ -3,15 +3,29 @@ import type { ErrorCode } from '../../../shared/types'
 export const tr = {
   loading: 'Yükleniyor…',
   tabs: { download: 'İndir', queue: 'Kuyruk', history: 'Geçmiş', settings: 'Ayarlar' },
+  pages: {
+    download: 'Bağlantıyı yapıştır; sitenin sunduğu bütün kaliteleri gör.',
+    queueIdle: 'Bekleyen indirme yok.',
+    queueActive: (n: number) => `${n} indirme sürüyor`,
+    history: 'Tamamlanan indirmeler, en yenisi üstte.',
+    settings: 'İndirme, hız ve yardımcı programlar.'
+  },
+  rail: {
+    boostOn: 'Hızlandırıcı açık',
+    boostOff: 'Hızlandırıcı kapalı',
+    boostMissing: 'Hızlandırıcı kurulu değil'
+  },
   setup: {
-    title: 'İlk kurulum',
+    title: 'Vidra’yı hazırlayalım',
     intro:
-      'Vidra üç yardımcı programa ihtiyaç duyar. Resmi GitHub sürümlerinden indirilir ve SHA-256 hash doğrulamasından geçmeden çalıştırılmaz.',
+      'Vidra indirme için açık kaynaklı yardımcı programlar kullanır. Hepsi resmî GitHub sürümlerinden iner ve SHA-256 doğrulamasından geçmeden çalıştırılmaz.',
     items: {
-      'yt-dlp': 'yt-dlp — siteleri çözer ve videoyu indirir',
-      ffmpeg: 'ffmpeg — görüntü, ses ve altyazıyı birleştirir',
-      deno: 'deno — YouTube için gereken JavaScript motoru'
+      'yt-dlp': 'Siteleri çözer ve videoyu indirir',
+      ffmpeg: 'Görüntü, ses ve altyazıyı tek dosyada birleştirir',
+      deno: 'YouTube’un istediği JavaScript motoru',
+      aria2c: 'İsteğe bağlı hızlandırıcı: dosyayı birden çok bağlantıyla indirir'
     },
+    optional: 'İsteğe bağlı',
     install: 'Kur',
     installAll: 'Hepsini kur',
     installed: 'Kurulu',
@@ -20,55 +34,60 @@ export const tr = {
     failed: 'Kurulum başarısız oldu.'
   },
   link: {
-    placeholder: 'Video bağlantısını buraya yapıştırın',
+    placeholder: 'https://… video bağlantısını buraya yapıştır',
     analyze: 'Analiz et',
     analyzing: 'Analiz ediliyor…',
-    sniff: 'Sayfada video ara'
+    sniff: 'Sayfada ara',
+    hint: 'YouTube, Instagram, X, Vimeo ve yt-dlp’nin tanıdığı yüzlerce site. Tanınmayan bir sayfada “Sayfada ara” videonun akışını yakalar.'
   },
   errors: {
-    unsupported: 'Bu site doğrudan desteklenmiyor.',
-    'login-required': 'Bu video giriş gerektiriyor, desteklenmiyor.',
-    drm: 'DRM korumalı içerik desteklenmiyor.',
-    live: 'Canlı yayınlar desteklenmiyor.',
-    network: 'Bağlantı hatası.',
-    unknown: 'Bir hata oluştu.'
+    unsupported: 'Bu site doğrudan desteklenmiyor. Sayfayı açıp videonun akışını yakalamayı dene.',
+    'login-required': 'Bu video giriş gerektiriyor; Vidra yalnızca herkese açık videoları indirir.',
+    drm: 'Bu içerik DRM ile korunuyor; indirilemez.',
+    live: 'Canlı yayınlar indirilmiyor.',
+    network: 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.',
+    unknown: 'Analiz tamamlanamadı.'
   } satisfies Record<ErrorCode, string>,
   sniffer: {
-    title: 'Sayfada video ara',
-    hint: 'Açılan pencerede videoyu oynatın; yakalanan akışlar burada listelenir.',
+    title: 'Sayfada ara',
+    hint: 'Açılan pencerede videoyu oynat; yakalanan akışlar burada belirir.',
     recaptureHint:
-      'Bu indirme için akış yeniden yakalanmalı. Açılan pencerede videoyu oynatın, sonra akışı seçin.',
-    empty: 'Henüz akış yakalanmadı.',
+      'Bu indirmenin akışı yeniden yakalanmalı. Açılan pencerede videoyu oynat, sonra akışı seç.',
+    empty: 'Henüz akış yakalanmadı…',
     use: 'Bu akışı kullan',
     attach: 'Bu indirmeye bağla',
     close: 'Pencereyi kapat',
     kinds: { hls: 'HLS', dash: 'DASH', file: 'Dosya' }
   },
   options: {
-    video: 'Görüntü',
+    video: 'Görüntü kalitesi',
     audio: 'Ses',
     ownAudio: 'Videonun kendi sesi',
-    subtitles: 'Altyazı (videoya gömülür)',
+    subtitles: 'Altyazılar',
+    subtitlesHint: 'Seçilenler dosyanın içine gömülür; oynatıcıdan açılıp kapatılır.',
     auto: 'otomatik',
-    container: 'Kap',
+    container: 'Dosya türü',
     audioOnly: 'Sadece ses',
     titleLabel: 'Dosya adı',
     download: 'İndir',
     adding: 'Ekleniyor…',
-    noSubtitles: 'Bu videoda altyazı yok.'
+    noSubtitles: 'Bu videoda altyazı yok.',
+    unknownSize: 'boyut bilinmiyor',
+    withAudio: 'sesli'
   },
   playlist: {
-    entries: 'bölüm',
+    entries: (n: number) => `${n} video`,
     selectAll: 'Tümünü seç',
-    selectNone: 'Hiçbiri',
-    quality: 'Kalite',
+    selectNone: 'Seçimi kaldır',
+    quality: 'En yüksek kalite',
     best: 'En iyi',
-    langs: 'Altyazı dilleri (virgülle)',
+    langs: 'Altyazı dilleri',
+    langsHint: 'Virgülle ayır: tr, en',
     autoSubs: 'Otomatik altyazıları da al',
-    downloadSelected: 'Seçilenleri indir'
+    downloadSelected: (n: number) => `${n} videoyu indir`
   },
   queue: {
-    empty: 'Kuyruk boş.',
+    empty: 'Kuyruk boş. İndir sayfasından bir video ekle.',
     status: {
       queued: 'Bekliyor',
       running: 'İndiriliyor',
@@ -76,33 +95,57 @@ export const tr = {
       done: 'Tamamlandı',
       skipped: 'Zaten indirilmiş',
       failed: 'Hata',
-      'needs-recapture': 'Yeniden yakalama gerekli'
+      'needs-recapture': 'Yeniden yakalanmalı'
     },
     pause: 'Duraklat',
-    resume: 'Devam',
+    resume: 'Devam et',
     retry: 'Yeniden dene',
-    remove: 'Kaldır',
+    redownload: 'Yine de indir',
+    remove: 'Kuyruktan kaldır',
     recapture: 'Yeniden yakala',
     showInFolder: 'Klasörde göster'
   },
-  history: { empty: 'Henüz indirme yok.', showInFolder: 'Klasörde göster' },
+  history: {
+    empty: 'Henüz tamamlanan indirme yok.',
+    showInFolder: 'Klasörde göster',
+    clear: 'Geçmişi temizle',
+    confirmTitle: 'Geçmiş silinsin mi?',
+    confirmText: 'Liste temizlenir; indirilen dosyalara dokunulmaz.',
+    alsoArchive: 'İndirme kaydını da sıfırla (aynı videolar yeniden indirilebilir)',
+    confirm: 'Temizle',
+    cancel: 'Vazgeç'
+  },
   settings: {
+    sections: {
+      download: 'İndirme',
+      speed: 'Hız',
+      subtitles: 'Altyazı',
+      naming: 'Dosya adı',
+      tools: 'Yardımcı programlar'
+    },
     outputDir: 'İndirme klasörü',
     change: 'Değiştir',
-    container: 'Varsayılan kap',
+    container: 'Varsayılan dosya türü',
     audioFormat: 'Sadece ses biçimi',
     concurrency: 'Aynı anda indirme',
-    template: 'Dosya adı şablonu',
+    speedBoost: 'Çok bağlantılı indirme (aria2c)',
+    speedBoostHint:
+      'Dosyayı birden çok bağlantıyla indirir; sunucu bağlantı başına hız sınırlıyorsa belirgin hızlanır.',
+    connections: 'Dosya başına bağlantı',
+    connectionsHint: 'Bazı siteler çok bağlantıyı reddeder; indirme hata verirse azalt.',
+    installAria2: 'aria2c’yi kur',
+    template: 'Şablon',
     presets: { default: 'Varsayılan', series: 'Dizi', plain: 'Sade', custom: 'Özel' },
-    preview: 'Önizleme',
-    langs: 'Varsayılan altyazı dilleri (virgülle)',
+    preview: 'Örnek',
+    langs: 'Varsayılan altyazı dilleri',
     autoSubs: 'Otomatik altyazıları da al',
-    binaries: 'Yardımcı programlar',
     installedVersion: 'Kurulu',
     latestVersion: 'Son sürüm',
+    notInstalled: 'Kurulu değil',
     checkUpdates: 'Güncellemeleri denetle',
+    install: 'Kur',
     update: 'Güncelle',
     upToDate: 'Güncel'
   },
-  update: { available: 'Yeni sürüm var', update: 'Güncelle', dismiss: 'Kapat' }
+  update: { available: 'Yeni sürüm hazır', update: 'Güncelle', dismiss: 'Kapat' }
 }

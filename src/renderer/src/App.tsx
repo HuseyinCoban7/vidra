@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { BinaryStatus, QueueItem, Settings } from '../../shared/types'
 import { DownloadTab } from './components/DownloadTab'
 import { HistoryView } from './components/HistoryView'
+import { IconDownload, IconHistory, IconQueue, IconSettings, Logo } from './components/Icons'
 import { QueueView } from './components/QueueView'
 import { SettingsView } from './components/SettingsView'
 import { SetupScreen } from './components/SetupScreen'
@@ -9,7 +10,12 @@ import { UpdateBanner } from './components/UpdateBanner'
 import { tr } from './i18n/tr'
 
 type Tab = 'download' | 'queue' | 'history' | 'settings'
-const TABS: Tab[] = ['download', 'queue', 'history', 'settings']
+const NAV: { id: Tab; icon: (p: { size?: number }) => React.JSX.Element }[] = [
+  { id: 'download', icon: IconDownload },
+  { id: 'queue', icon: IconQueue },
+  { id: 'history', icon: IconHistory },
+  { id: 'settings', icon: IconSettings }
+]
 
 function App(): React.JSX.Element {
   const [binaries, setBinaries] = useState<BinaryStatus[] | null>(null)
@@ -36,12 +42,20 @@ function App(): React.JSX.Element {
   }, [refreshBinaries])
 
   if (!binaries || !settings) return <p className="muted">{tr.loading}</p>
-  if (!binaries.every((b) => b.installed)) {
+  // aria2c isteğe bağlı (hızlandırıcı); diğer üçü olmadan uygulama çalışmaz.
+  const required = binaries.filter((b) => b.name !== 'aria2c')
+  if (!required.every((b) => b.installed)) {
     return <SetupScreen binaries={binaries} onChanged={refreshBinaries} />
   }
 
   const active = queue.filter((i) => i.status === 'running' || i.status === 'queued').length
   const doneCount = queue.filter((i) => i.status === 'done').length
+  const aria2 = binaries.find((b) => b.name === 'aria2c')
+  const boost = !aria2?.installed
+    ? tr.rail.boostMissing
+    : settings.speedBoost
+      ? tr.rail.boostOn
+      : tr.rail.boostOff
 
   function recapture(id: string): void {
     void window.vidra.queue.recapture(id)
@@ -49,47 +63,79 @@ function App(): React.JSX.Element {
     setTab('download')
   }
 
+  const subtitle: Record<Tab, string> = {
+    download: tr.pages.download,
+    queue: active > 0 ? tr.pages.queueActive(active) : tr.pages.queueIdle,
+    history: tr.pages.history,
+    settings: tr.pages.settings
+  }
+
   return (
-    <div className="app">
-      <UpdateBanner
-        updates={updates}
-        onInstalled={() => {
-          setUpdates([])
-          refreshBinaries()
-        }}
-        onDismiss={() => setUpdates([])}
-      />
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <button key={t} className={`tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
-            {tr.tabs[t]}
-            {t === 'queue' && active > 0 && <span className="badge">{active}</span>}
-          </button>
-        ))}
-      </nav>
-      <main className="content">
-        {/* İndir sekmesi hep bağlı kalır: analiz sonucu ve sniffer listesi sekme değişince kaybolmasın. */}
-        <div hidden={tab !== 'download'}>
-          <DownloadTab
-            settings={settings}
-            recaptureId={recaptureId}
-            onQueued={() => setTab('queue')}
-            onRecaptureDone={() => {
-              setRecaptureId(null)
-              setTab('queue')
-            }}
-          />
+    <div className="shell">
+      <aside className="rail">
+        <div className="brand">
+          <Logo size={36} />
+          <span className="brand-name">Vidra</span>
         </div>
-        {tab === 'queue' && <QueueView items={queue} onRecapture={recapture} />}
-        {tab === 'history' && <HistoryView refreshKey={doneCount} />}
-        {tab === 'settings' && (
-          <SettingsView
-            settings={settings}
-            binaries={binaries}
-            onSettings={setSettings}
-            onBinaries={refreshBinaries}
-          />
-        )}
+        <nav className="nav">
+          {NAV.map(({ id, icon: Icon }) => (
+            <button
+              key={id}
+              className="nav-item"
+              aria-current={tab === id ? 'page' : undefined}
+              onClick={() => setTab(id)}
+            >
+              <Icon size={19} />
+              {tr.tabs[id]}
+              {id === 'queue' && active > 0 && <span className="count">{active}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="rail-foot" title={tr.settings.speedBoostHint}>
+          <span className={`dot${aria2?.installed && settings.speedBoost ? ' on' : ''}`} />
+          {boost}
+        </div>
+      </aside>
+
+      <main className="main">
+        <UpdateBanner
+          updates={updates}
+          onInstalled={() => {
+            setUpdates([])
+            refreshBinaries()
+          }}
+          onDismiss={() => setUpdates([])}
+        />
+        <div className="scroll">
+          <div className="page">
+            <header className="page-head">
+              <h1>{tr.tabs[tab]}</h1>
+              <p>{subtitle[tab]}</p>
+            </header>
+            {/* İndir sekmesi hep bağlı kalır: analiz sonucu ve sniffer listesi sekme değişince kaybolmasın. */}
+            <div hidden={tab !== 'download'}>
+              <DownloadTab
+                settings={settings}
+                recaptureId={recaptureId}
+                onQueued={() => setTab('queue')}
+                onRecaptureDone={() => {
+                  setRecaptureId(null)
+                  setTab('queue')
+                }}
+              />
+            </div>
+            {tab === 'queue' && <QueueView items={queue} onRecapture={recapture} />}
+            {tab === 'history' && <HistoryView refreshKey={doneCount} />}
+            {tab === 'settings' && (
+              <SettingsView
+                settings={settings}
+                binaries={binaries}
+                onSettings={setSettings}
+                onBinaries={refreshBinaries}
+              />
+            )}
+          </div>
+        </div>
       </main>
     </div>
   )

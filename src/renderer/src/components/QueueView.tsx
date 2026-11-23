@@ -1,6 +1,18 @@
-import type { QueueItem } from '../../../shared/types'
+import type { QueueItem, QueueStatus } from '../../../shared/types'
 import { formatBytes, formatEta } from '../format'
 import { tr } from '../i18n/tr'
+import {
+  IconAlert,
+  IconCheck,
+  IconDownload,
+  IconFolder,
+  IconPause,
+  IconPlay,
+  IconQueue,
+  IconRadar,
+  IconRetry,
+  IconTrash
+} from './Icons'
 
 type Props = { items: QueueItem[]; onRecapture: (id: string) => void }
 
@@ -8,63 +20,118 @@ const call = (p: Promise<unknown>): void => {
   p.catch((err) => console.warn('[queue] işlem başarısız:', err))
 }
 
+const STATUS_ICON: Record<QueueStatus, (p: { size?: number }) => React.JSX.Element> = {
+  queued: IconQueue,
+  running: IconDownload,
+  paused: IconPause,
+  done: IconCheck,
+  skipped: IconCheck,
+  failed: IconAlert,
+  'needs-recapture': IconRadar
+}
+
 export function QueueView({ items, onRecapture }: Props): React.JSX.Element {
-  if (items.length === 0) return <p className="muted">{tr.queue.empty}</p>
+  if (items.length === 0) {
+    return (
+      <div className="empty">
+        <IconQueue size={32} />
+        {tr.queue.empty}
+      </div>
+    )
+  }
   const q = window.vidra.queue
 
   return (
-    <div className="stack">
+    <div className="stack" style={{ gap: 12 }}>
       {items.map((item) => {
         const p = item.progress
         const percent = item.status === 'done' ? 100 : Math.round(p?.percent ?? 0)
-        const showBar =
+        const showTape =
           item.status === 'running' || item.status === 'paused' || item.status === 'done'
+        const Icon = STATUS_ICON[item.status]
+        const meta: string[] = []
+        if (item.status === 'running' && p) {
+          meta.push(`%${percent}`)
+          if (p.speed) meta.push(`${formatBytes(p.speed)}/s`)
+          if (p.eta) meta.push(formatEta(p.eta))
+        }
         return (
-          <div key={item.id} className="card queue-item">
-            <div className="row">
-              <strong className="grow">{item.request.title}</strong>
-              <span className={`status-${item.status}`}>{tr.queue.status[item.status]}</span>
+          <div key={item.id} className={`qitem ${item.status}`}>
+            <div className="qicon">
+              <Icon size={20} />
             </div>
-            {showBar && (
-              <div className="progress">
-                <div style={{ width: `${percent}%` }} />
-              </div>
-            )}
-            <div className="row wrap">
-              {item.status === 'running' && p && (
-                <span className="muted grow">
-                  %{percent}
-                  {p.speed ? ` · ${formatBytes(p.speed)}/s` : ''}
-                  {p.eta ? ` · ${formatEta(p.eta)}` : ''}
-                </span>
-              )}
-              {item.status === 'failed' && item.error && (
-                <span className="error grow">{item.error.message}</span>
-              )}
-              {item.status !== 'running' && item.status !== 'failed' && <span className="grow" />}
+            <div className="row" style={{ minWidth: 0 }}>
+              <span className="qtitle grow">{item.request.title}</span>
+              <span className={`pill ${item.status}`}>{tr.queue.status[item.status]}</span>
+            </div>
+            <div className="qactions">
               {(item.status === 'running' || item.status === 'queued') && (
-                <button onClick={() => call(q.pause(item.id))}>{tr.queue.pause}</button>
+                <button
+                  className="icon-btn"
+                  title={tr.queue.pause}
+                  onClick={() => call(q.pause(item.id))}
+                >
+                  <IconPause size={18} />
+                </button>
               )}
               {item.status === 'paused' && (
-                <button onClick={() => call(q.resume(item.id))}>{tr.queue.resume}</button>
+                <button
+                  className="icon-btn"
+                  title={tr.queue.resume}
+                  onClick={() => call(q.resume(item.id))}
+                >
+                  <IconPlay size={18} />
+                </button>
               )}
               {(item.status === 'failed' || item.status === 'skipped') && (
-                <button onClick={() => call(q.retry(item.id))}>{tr.queue.retry}</button>
+                <button
+                  className="icon-btn"
+                  title={item.status === 'skipped' ? tr.queue.redownload : tr.queue.retry}
+                  onClick={() => call(q.retry(item.id))}
+                >
+                  <IconRetry size={18} />
+                </button>
               )}
               {item.status === 'needs-recapture' && (
-                <button className="primary" onClick={() => onRecapture(item.id)}>
+                <button className="btn btn-primary" onClick={() => onRecapture(item.id)}>
                   {tr.queue.recapture}
                 </button>
               )}
               {item.status === 'done' && item.filePath && (
-                <button onClick={() => call(window.vidra.history.showInFolder(item.filePath!))}>
-                  {tr.queue.showInFolder}
+                <button
+                  className="icon-btn"
+                  title={tr.queue.showInFolder}
+                  onClick={() => call(window.vidra.history.showInFolder(item.filePath!))}
+                >
+                  <IconFolder size={18} />
                 </button>
               )}
-              <button className="danger" onClick={() => call(q.remove(item.id))}>
-                {tr.queue.remove}
+              <button
+                className="icon-btn danger"
+                title={tr.queue.remove}
+                onClick={() => call(q.remove(item.id))}
+              >
+                <IconTrash size={18} />
               </button>
             </div>
+            <div className="qmeta">
+              {item.status === 'failed' && item.error ? (
+                <span className="bad">{item.error.message}</span>
+              ) : (
+                meta.join('  ·  ')
+              )}
+            </div>
+            {showTape && (
+              <div
+                className="tape"
+                role="progressbar"
+                aria-valuenow={percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div style={{ width: `${percent}%` }} />
+              </div>
+            )}
           </div>
         )
       })}

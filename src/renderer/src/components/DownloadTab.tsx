@@ -137,7 +137,11 @@ export function DownloadTab({
           onClose={() => void closeSniffer()}
         />
       )}
-      {addError && <div className="notice error">{addError}</div>}
+      {addError && (
+        <div className="notice" role="alert">
+          {addError}
+        </div>
+      )}
       {result?.kind === 'error' && (
         <ErrorNotice
           error={result}

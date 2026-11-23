@@ -11,6 +11,8 @@ Tasarım: [docs/superpowers/specs/2026-11-23-video-downloader-design.md](docs/su
 - Altyazıyı videoya **gömülü iz** olarak ekler (MKV/MP4). Görüntü/ses yeniden kodlanmaz (`-c copy`), senkron kaymaz.
 - Kuyruk: eşzamanlı indirme sayısı, duraklat/devam, yarıda kalanı sürdürme, aynı videoyu tekrar indirmeme.
 - Sadece ses (MP3/M4A), dosya adı şablonu (ör. `Dizi - S01E03 - Bölüm Adı`).
+- **Hızlı indirme:** isteğe bağlı `aria2c` ile dosya birden çok bağlantıyla iner (IDM gibi); HLS/DASH parçaları paralel iner. Bağlantı sayısı Ayarlar → Hız'dan (1–16, varsayılan 8). Sunucu bağlantı başına hız sınırlıyorsa ölçülen fark ~4 kat (12,6 MB: 62 sn → 14 sn). Hız sınırı konmaz.
+- Geçmişi temizleme; istenirse indirme kaydı da sıfırlanır (aynı videolar yeniden indirilebilir).
 
 ## Ne yapmaz
 
@@ -24,7 +26,7 @@ Hangi siteden ne indirdiğiniz ve içeriğin telif durumu sizin sorumluluğunuzd
 
 1. `dist\Vidra-Setup-<sürüm>.exe` dosyasını çalıştırın (yönetici izni gerekmez). Başlat menüsünde **Vidra** görünür; görev çubuğuna sabitleyebilirsiniz.
 2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir.
-3. İlk açılışta üç yardımcı program indirilir (aşağıda).
+3. İlk açılışta yardımcı programlar indirilir (aşağıda; aria2c isteğe bağlı).
 
 ## Yardımcı programlar ve güvenlik
 
@@ -35,6 +37,9 @@ Vidra kurulum paketine hiçbir ikili dosya gömmez. İlk açılışta şunları 
 | `yt-dlp` | github.com/yt-dlp/yt-dlp | siteleri çözer, indirir |
 | `ffmpeg` / `ffprobe` | github.com/yt-dlp/FFmpeg-Builds | birleştirme, altyazı gömme |
 | `deno` | github.com/denoland/deno | YouTube için JavaScript motoru |
+| `aria2c` (isteğe bağlı) | github.com/aria2/aria2 (1.37.0) | çok bağlantılı indirme |
+
+`aria2c` yayımcısı hash dosyası sunmadığı için sürüm ve SHA-256 kodda sabittir (`67d01530…28d9b288`); bu değer Chocolatey ve Scoop paket manifestleriyle birebir doğrulandı.
 
 Güncellemeler yalnızca siz onaylarsanız indirilir (sessiz güncelleme yok). Ayarlar → Yardımcı programlar bölümünden denetlenebilir.
 

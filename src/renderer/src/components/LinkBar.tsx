@@ -1,4 +1,5 @@
 import { tr } from '../i18n/tr'
+import { IconLink, IconRadar } from './Icons'
 
 type Props = {
   url: string
@@ -13,27 +14,33 @@ export const isHttpUrl = (v: string): boolean => /^https?:\/\/\S+$/i.test(v.trim
 export function LinkBar({ url, onUrl, busy, onAnalyze, onSniff }: Props): React.JSX.Element {
   const valid = isHttpUrl(url)
   return (
-    <form
-      className="card row link-bar"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (valid && !busy) onAnalyze()
-      }}
-    >
-      <input
-        type="text"
-        value={url}
-        placeholder={tr.link.placeholder}
-        onChange={(e) => onUrl(e.target.value)}
-        spellCheck={false}
-        autoFocus
-      />
-      <button type="submit" className="primary" disabled={!valid || busy}>
-        {busy ? tr.link.analyzing : tr.link.analyze}
-      </button>
-      <button type="button" disabled={!valid || busy} onClick={onSniff}>
-        {tr.link.sniff}
-      </button>
-    </form>
+    <>
+      <form
+        className="linkfield"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valid && !busy) onAnalyze()
+        }}
+      >
+        <IconLink size={20} />
+        <input
+          type="text"
+          value={url}
+          placeholder={tr.link.placeholder}
+          aria-label={tr.link.placeholder}
+          onChange={(e) => onUrl(e.target.value)}
+          spellCheck={false}
+          autoFocus
+        />
+        <button type="button" className="btn btn-ghost" disabled={!valid || busy} onClick={onSniff}>
+          <IconRadar size={17} />
+          {tr.link.sniff}
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={!valid || busy}>
+          {busy ? tr.link.analyzing : tr.link.analyze}
+        </button>
+      </form>
+      <p className="linkhint">{tr.link.hint}</p>
+    </>
   )
 }

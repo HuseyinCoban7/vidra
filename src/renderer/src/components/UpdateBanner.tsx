@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { BinaryName, BinaryStatus } from '../../../shared/types'
 import { tr } from '../i18n/tr'
+import { IconClose } from './Icons'
 
 type Props = {
   updates: BinaryStatus[]
@@ -28,17 +29,29 @@ export function UpdateBanner({ updates, onInstalled, onDismiss }: Props): React.
   }
 
   return (
-    <div className="banner">
+    <div className="banner" role="status">
       <span className="grow">
         {tr.update.available}: {updates.map((u) => `${u.name} ${u.latest ?? ''}`.trim()).join(', ')}
         {error && ` — ${error}`}
       </span>
       {updates.map((u) => (
-        <button key={u.name} disabled={busy !== null} onClick={() => void update(u.name)}>
-          {tr.update.update} ({u.name})
+        <button
+          key={u.name}
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void update(u.name)}
+        >
+          {tr.update.update} {u.name}
         </button>
       ))}
-      <button onClick={onDismiss}>{tr.update.dismiss}</button>
+      <button
+        className="icon-btn"
+        style={{ color: 'inherit' }}
+        title={tr.update.dismiss}
+        onClick={onDismiss}
+      >
+        <IconClose size={17} />
+      </button>
     </div>
   )
 }

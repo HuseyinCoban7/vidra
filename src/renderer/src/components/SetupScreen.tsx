@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { BinaryName, BinaryStatus } from '../../../shared/types'
 import { formatBytes } from '../format'
 import { tr } from '../i18n/tr'
+import { IconCheck, IconDownload, Logo } from './Icons'
 
 type Props = { binaries: BinaryStatus[]; onChanged: () => void }
 type Progress = { received: number; total: number | null }
@@ -37,54 +38,67 @@ export function SetupScreen({ binaries, onChanged }: Props): React.JSX.Element {
 
   async function installAll(): Promise<void> {
     for (const b of binaries.filter((x) => !x.installed)) {
-      if (!(await install(b.name))) break
+      // İsteğe bağlı hızlandırıcının hatası zorunlu kurulumu durdurmaz.
+      if (!(await install(b.name)) && b.name !== 'aria2c') break
     }
   }
 
   return (
-    <div className="content">
-      <div className="stack">
-        <h1>{tr.setup.title}</h1>
-        <p className="muted">{tr.setup.intro}</p>
-        <div className="card">
+    <div className="scroll" style={{ height: '100%' }}>
+      <div className="setup">
+        <Logo size={64} />
+        <div>
+          <h1>{tr.setup.title}</h1>
+          <p className="muted">{tr.setup.intro}</p>
+        </div>
+        <section className="panel">
           {binaries.map((b) => {
             const p = progress[b.name]
-            const percent = p?.total ? Math.round((p.received / p.total) * 100) : null
+            const percent = p?.total ? Math.round((p.received / p.total) * 100) : 0
             return (
-              <div key={b.name} className="field">
+              <div key={b.name} className="tool">
                 <div>
-                  <strong>{b.name}</strong>
+                  <span className="name">{b.name}</span>
+                  {b.name === 'aria2c' && <span className="opt">{tr.setup.optional}</span>}
                   <div className="muted">{tr.setup.items[b.name]}</div>
+                  {errors[b.name] && <div className="error-text">{errors[b.name]}</div>}
                 </div>
-                <div className="row">
-                  {b.installed ? (
-                    <span className="status-done">{tr.setup.installed}</span>
-                  ) : (
-                    <>
-                      <button disabled={busy !== null} onClick={() => void install(b.name)}>
-                        {errors[b.name] ? tr.setup.retry : tr.setup.install}
-                      </button>
-                      {busy === b.name && p && (
-                        <div className="grow">
-                          <div className="progress">
-                            <div style={{ width: `${percent ?? 0}%` }} />
-                          </div>
-                          <span className="muted">
-                            {formatBytes(p.received)}
-                            {p.total ? ` / ${formatBytes(p.total)}` : ''}
-                          </span>
-                        </div>
-                      )}
-                      {errors[b.name] && <span className="error">{errors[b.name]}</span>}
-                    </>
-                  )}
-                </div>
+                {b.installed ? (
+                  <span className="row" style={{ color: 'var(--ok)', fontWeight: 700 }}>
+                    <IconCheck size={18} />
+                    {tr.setup.installed}
+                  </span>
+                ) : (
+                  <button
+                    className="btn"
+                    disabled={busy !== null}
+                    onClick={() => void install(b.name)}
+                  >
+                    {errors[b.name] ? tr.setup.retry : tr.setup.install}
+                  </button>
+                )}
+                {busy === b.name && p && (
+                  <div className="bar">
+                    <div className="tape" style={{ marginTop: 4 }}>
+                      <div style={{ width: `${percent}%` }} />
+                    </div>
+                    <span className="qmeta">
+                      {formatBytes(p.received)}
+                      {p.total ? ` / ${formatBytes(p.total)}` : ''}
+                    </span>
+                  </div>
+                )}
               </div>
             )
           })}
-        </div>
+        </section>
         <div>
-          <button className="primary" disabled={busy !== null} onClick={() => void installAll()}>
+          <button
+            className="btn btn-primary btn-big"
+            disabled={busy !== null}
+            onClick={() => void installAll()}
+          >
+            <IconDownload size={18} />
             {tr.setup.installAll}
           </button>
         </div>

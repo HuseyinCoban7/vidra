@@ -34,7 +34,7 @@ export function formatEta(sec: number | null): string {
   return `${s} sn`
 }
 
-function codecLabel(codec: string): string {
+export function codecLabel(codec: string): string {
   const c = codec.toLowerCase()
   if (c.startsWith('avc1')) return 'H264'
   if (/^vp0?9/.test(c)) return 'VP9'
