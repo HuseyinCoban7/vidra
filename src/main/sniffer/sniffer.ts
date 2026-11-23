@@ -70,6 +70,33 @@ export class Sniffer extends EventEmitter {
     return this.view !== null
   }
 
+  back(): void {
+    const h = this.view?.webContents.navigationHistory
+    if (h?.canGoBack()) h.goBack()
+  }
+
+  forward(): void {
+    const h = this.view?.webContents.navigationHistory
+    if (h?.canGoForward()) h.goForward()
+  }
+
+  reload(): void {
+    this.view?.webContents.reload()
+  }
+
+  /** Gömülü tarayıcı çubuğu için: adres, başlık, yükleniyor mu, geri/ileri gidilebilir mi. */
+  private emitNav(loading?: boolean): void {
+    const wc = this.view?.webContents
+    if (!wc || wc.isDestroyed()) return
+    this.emit('nav', {
+      url: wc.getURL() || this.pageUrl,
+      title: wc.getTitle(),
+      loading: loading ?? wc.isLoading(),
+      canGoBack: wc.navigationHistory.canGoBack(),
+      canGoForward: wc.navigationHistory.canGoForward()
+    })
+  }
+
   open(pageUrl: string): void {
     this.close()
     this.pageUrl = pageUrl
@@ -105,8 +132,18 @@ export class Sniffer extends EventEmitter {
     wc.on('will-redirect', httpOnly)
     wc.on('page-title-updated', (_e, title) => {
       this.pageTitle = title
-      for (const c of this.byId.values()) if (c.pageUrl === pageUrl) c.pageTitle = title
+      for (const c of this.byId.values()) if (c.pageUrl === this.pageUrl) c.pageTitle = title
+      this.emitNav()
     })
+    wc.on('did-start-loading', () => this.emitNav(true))
+    wc.on('did-stop-loading', () => this.emitNav(false))
+    // Kullanıcı sayfa içinde başka bölüme geçerse yakalanan akışların sayfa adresi (Referer) o olur.
+    const navigated = (_e: unknown, url: string): void => {
+      if (/^https?:/i.test(url)) this.pageUrl = url
+      this.emitNav()
+    }
+    wc.on('did-navigate', navigated)
+    wc.on('did-navigate-in-page', navigated)
 
     void wc.loadURL(pageUrl).catch((err) => {
       console.warn('[sniffer] sayfa yüklenemedi:', err)

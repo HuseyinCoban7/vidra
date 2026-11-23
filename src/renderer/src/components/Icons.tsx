@@ -119,6 +119,20 @@ export const IconIncognito = (p: IconProps): React.JSX.Element =>
     </>,
     p
   )
+export const IconBack = (p: IconProps): React.JSX.Element => base(<path d="m15 5-7 7 7 7" />, p)
+export const IconForward = (p: IconProps): React.JSX.Element => base(<path d="m9 5 7 7-7 7" />, p)
+export const IconLock = (p: IconProps): React.JSX.Element =>
+  base(
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+    </>,
+    p
+  )
+export const IconExpand = (p: IconProps): React.JSX.Element =>
+  base(<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />, p)
+export const IconCollapse = (p: IconProps): React.JSX.Element =>
+  base(<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />, p)
 export const IconMusic = (p: IconProps): React.JSX.Element =>
   base(
     <>

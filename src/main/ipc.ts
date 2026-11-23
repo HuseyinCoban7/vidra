@@ -94,6 +94,7 @@ export function registerIpc(d: IpcDeps): void {
     throttle(250, (items) => send(CH.queueChanged, items))
   )
   d.sniffer.on('streams', (streams) => send(CH.snifferStreams, streams))
+  d.sniffer.on('nav', (nav) => send(CH.snifferNav, nav))
 
   // --- binaries
   ipcMain.handle(CH.binariesStatus, () => d.binaries.status())
@@ -129,6 +130,9 @@ export function registerIpc(d: IpcDeps): void {
   // --- sniffer
   ipcMain.handle(CH.snifferOpen, (_e, url) => d.sniffer.open(assertHttpUrl(url)))
   ipcMain.handle(CH.snifferClose, () => d.sniffer.close())
+  ipcMain.handle(CH.snifferBack, () => d.sniffer.back())
+  ipcMain.handle(CH.snifferForward, () => d.sniffer.forward())
+  ipcMain.handle(CH.snifferReload, () => d.sniffer.reload())
   ipcMain.handle(CH.snifferSetBounds, (_e, rect, visible) => {
     const n = (v: unknown): number =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0

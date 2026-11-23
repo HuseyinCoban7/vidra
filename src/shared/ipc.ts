@@ -11,6 +11,15 @@ import type {
 
 export type Unsubscribe = () => void
 
+/** Gömülü tarayıcı çubuğunun durumu. */
+export type SnifferNav = {
+  url: string
+  title: string
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+}
+
 /** Renderer'ın `window.vidra` üzerinden gördüğü tek yüzey. */
 export interface VidraApi {
   binaries: {
@@ -34,6 +43,10 @@ export interface VidraApi {
       rect: { x: number; y: number; width: number; height: number },
       visible: boolean
     ): Promise<void>
+    onNav(cb: (s: SnifferNav) => void): Unsubscribe
+    back(): Promise<void>
+    forward(): Promise<void>
+    reload(): Promise<void>
   }
   app: {
     /** Bildirime tıklanınca ana süreç hangi sekmenin açılacağını söyler. */
@@ -83,6 +96,10 @@ export const CH = {
   snifferAnalyzeStream: 'sniffer:analyzeStream',
   snifferUseForItem: 'sniffer:useForItem',
   snifferSetBounds: 'sniffer:setBounds',
+  snifferNav: 'sniffer:nav',
+  snifferBack: 'sniffer:back',
+  snifferForward: 'sniffer:forward',
+  snifferReload: 'sniffer:reload',
   appGetPrivate: 'app:getPrivate',
   appSetPrivate: 'app:setPrivate',
   appEndPrivate: 'app:endPrivate',
