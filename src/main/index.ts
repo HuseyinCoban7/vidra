@@ -114,7 +114,8 @@ async function start(): Promise<void> {
     speedBoost: true,
     connections: 8,
     backgroundDownloads: true,
-    clipboardSuggest: true,
+    // Kullanıcı isteği: kopyalanan bağlantı arayüzde görünmesin. Ayarlar'dan açılabilir.
+    clipboardSuggest: false,
     privateOutputDir: join(app.getPath('videos'), 'Vidra Gizli')
   }
   // Gizli mod yalnız bellekte tutulur: uygulama her açılışta normal modda başlar.
