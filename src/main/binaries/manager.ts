@@ -188,7 +188,7 @@ export class BinaryManager {
         const { done, value } = await reader.read()
         if (done) break
         received += value.byteLength
-        if (!out.write(value)) await new Promise((r) => out.once('drain', r))
+        if (!out.write(value)) await new Promise<void>((r) => out.once('drain', () => r()))
         onProgress?.(received, total)
       }
     } finally {
