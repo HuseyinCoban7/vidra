@@ -45,6 +45,48 @@ function codecLabel(codec: string): string {
   return codec.split('.')[0].toUpperCase()
 }
 
+/** Aynı etiketi taşıyan biçimlerden en bilgilisini (önce boyutu bilinen, sonra yüksek bit hızlı) tutar; sıra korunur. */
+function dedupe<T extends { sizeBytes: number | null }>(
+  items: T[],
+  key: (f: T) => string,
+  bitrate: (f: T) => number
+): T[] {
+  const score = (f: T): number => (f.sizeBytes !== null ? 1e15 : 0) + bitrate(f)
+  const best = new Map<string, T>()
+  for (const f of items) {
+    const k = key(f)
+    const current = best.get(k)
+    if (!current || score(f) > score(current)) best.set(k, f)
+  }
+  return items.filter((f) => best.get(key(f)) === f)
+}
+
+/** Yalnız etiketi aynı olan (çözünürlük, fps, codec, sesli/sessiz) tekrarları eler. */
+export function dedupeVideo(formats: VideoFormat[]): VideoFormat[] {
+  return dedupe(
+    formats,
+    (f) =>
+      [
+        f.height,
+        f.fps && f.fps > 30 ? f.fps : 30,
+        f.vcodec ? codecLabel(f.vcodec) : f.ext,
+        f.hasAudio
+      ].join('|'),
+    (f) => f.tbr ?? 0
+  )
+}
+
+export function dedupeAudio(formats: AudioFormat[]): AudioFormat[] {
+  return dedupe(
+    formats,
+    (f) =>
+      [f.acodec ? codecLabel(f.acodec) : f.ext, f.abr ? Math.round(f.abr) : 0, f.language].join(
+        '|'
+      ),
+    (f) => f.abr ?? 0
+  )
+}
+
 export function videoLabel(f: VideoFormat): string {
   const parts: string[] = []
   parts.push(f.height ? `${f.height}p${f.fps && f.fps > 30 ? f.fps : ''}` : f.ext.toUpperCase())

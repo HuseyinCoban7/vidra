@@ -1,5 +1,8 @@
+import type { AudioFormat, VideoFormat } from '../../src/shared/types'
 import {
   audioLabel,
+  dedupeAudio,
+  dedupeVideo,
   formatBytes,
   formatDuration,
   formatEta,
@@ -65,6 +68,49 @@ test('video label', () => {
       hasAudio: false
     })
   ).toBe('1080p · H264 · ~858.3 MB')
+})
+
+const vf = (id: string, over: Partial<VideoFormat> = {}): VideoFormat => ({
+  id,
+  height: 240,
+  fps: 30,
+  vcodec: 'avc1.4d400d',
+  ext: 'mp4',
+  sizeBytes: null,
+  tbr: null,
+  hasAudio: false,
+  ...over
+})
+
+test('dedupes identical-looking video formats, keeping the most informative, order preserved', () => {
+  const list = [
+    vf('a'), // boyutsuz
+    vf('b', { sizeBytes: 600_000 }), // aynısı ama boyutu biliniyor → bu kalır
+    vf('c', { vcodec: 'vp09.00' }),
+    vf('d', { height: 144 }),
+    vf('e', { height: 144, tbr: 90 }), // 144p H264: tbr'si yüksek olan kalır
+    vf('f', { hasAudio: true }) // sesli olan ayrı bir seçenek
+  ]
+  expect(dedupeVideo(list).map((f) => f.id)).toEqual(['b', 'c', 'e', 'f'])
+})
+
+test('dedupes identical-looking audio formats', () => {
+  const af = (id: string, over: Partial<AudioFormat> = {}): AudioFormat => ({
+    id,
+    acodec: 'mp4a.40.2',
+    abr: 130,
+    language: null,
+    ext: 'm4a',
+    sizeBytes: null,
+    ...over
+  })
+  const list = [
+    af('a'),
+    af('b', { sizeBytes: 5 }),
+    af('c', { abr: 48 }),
+    af('d', { language: 'tr' })
+  ]
+  expect(dedupeAudio(list).map((f) => f.id)).toEqual(['b', 'c', 'd'])
 })
 
 test('audio label', () => {
