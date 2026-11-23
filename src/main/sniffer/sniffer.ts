@@ -1,6 +1,13 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { app, BrowserWindow, session as electronSession, type Session } from 'electron'
+import {
+  app,
+  session as electronSession,
+  WebContentsView,
+  type BrowserWindow,
+  type Rectangle,
+  type Session
+} from 'electron'
 import { fromElectronDetails, type ElectronBlocker } from '@ghostery/adblocker-electron'
 import type { SniffedStream } from '../../shared/types'
 import { classifyStream, contentLengthFrom } from './classify'
@@ -27,11 +34,14 @@ function headerValue(headers: Record<string, string | string[]>, name: string): 
 }
 
 /**
- * Siteden bağımsız akış yakalama. Hiçbir siteye özel kural içermez: izole pencerede sayfa açılır,
- * ağ trafiğindeki .m3u8/.mpd/video dosyaları listelenir. Başlıklar (Cookie, Referer…) yalnız bellekte.
+ * Siteden bağımsız akış yakalama. Hiçbir siteye özel kural içermez: sayfa ana pencerenin İÇİNDE,
+ * izole bir görünümde (WebContentsView) açılır; ağ trafiğindeki .m3u8/.mpd/video dosyaları listelenir.
+ * Başlıklar (Cookie, Referer…) yalnız bellekte. Görünümün yeri ve boyutu renderer'daki panelden gelir.
  */
 export class Sniffer extends EventEmitter {
-  private win: BrowserWindow | null = null
+  private view: WebContentsView | null = null
+  private bounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
+  private visible = false
   private ses: Session | null = null
   private pageUrl = ''
   private readonly byUrl = new Map<string, Captured>()
@@ -39,8 +49,25 @@ export class Sniffer extends EventEmitter {
   private readonly sentHeaders = new Map<number, Record<string, string>>()
   private pageTitle = ''
 
-  constructor(private readonly blocker: ElectronBlocker | null) {
+  constructor(
+    private readonly blocker: ElectronBlocker | null,
+    /** Görünümün ekleneceği ana pencere. */
+    private readonly getHost: () => BrowserWindow | null
+  ) {
     super()
+  }
+
+  /** Renderer'daki panelin ekrandaki yeri; görünmüyorsa (sekme değişti, kaydırıldı) gizlenir. */
+  setBounds(bounds: Rectangle, visible: boolean): void {
+    this.bounds = bounds
+    this.visible = visible && bounds.width > 0 && bounds.height > 0
+    if (!this.view) return
+    this.view.setBounds(this.bounds)
+    this.view.setVisible(this.visible)
+  }
+
+  isOpen(): boolean {
+    return this.view !== null
   }
 
   open(pageUrl: string): void {
@@ -52,12 +79,10 @@ export class Sniffer extends EventEmitter {
     this.sentHeaders.clear()
     this.emit('streams', [])
 
-    const ses = this.ensureSession()
-    const win = new BrowserWindow({
-      width: 1100,
-      height: 760,
-      title: 'Vidra — Sayfada video ara',
-      autoHideMenuBar: true,
+    const host = this.getHost()
+    if (!host || host.isDestroyed()) return
+    this.ensureSession()
+    const view = new WebContentsView({
       webPreferences: {
         partition: PARTITION,
         sandbox: true,
@@ -65,35 +90,44 @@ export class Sniffer extends EventEmitter {
         nodeIntegration: false
       }
     })
-    this.win = win
+    this.view = view
+    view.setBackgroundColor('#ffffff') // arka planı tanımsız sayfalar tarayıcıdaki gibi beyaz zeminde
+    host.contentView.addChildView(view)
+    view.setBounds(this.bounds)
+    view.setVisible(this.visible)
 
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    const wc = view.webContents
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }))
     const httpOnly = (e: { preventDefault(): void }, url: string): void => {
       if (!/^https?:/i.test(url)) e.preventDefault()
     }
-    win.webContents.on('will-navigate', httpOnly)
-    win.webContents.on('will-redirect', httpOnly)
-    win.webContents.on('page-title-updated', (_e, title) => {
+    wc.on('will-navigate', httpOnly)
+    wc.on('will-redirect', httpOnly)
+    wc.on('page-title-updated', (_e, title) => {
       this.pageTitle = title
       for (const c of this.byId.values()) if (c.pageUrl === pageUrl) c.pageTitle = title
     })
-    win.on('closed', () => {
-      // Eski pencerenin gecikmiş 'closed' olayı, aradan açılan yeni pencereyi (ve ortak oturumu) bozmasın.
-      if (this.win !== win) return
-      this.win = null
-      void ses.clearStorageData()
-      void ses.clearCache()
-      void ses.clearAuthCache()
-      this.emit('closed')
-    })
 
-    void win.loadURL(pageUrl).catch((err) => {
+    void wc.loadURL(pageUrl).catch((err) => {
       console.warn('[sniffer] sayfa yüklenemedi:', err)
     })
   }
 
+  /** Görünümü kaldırır ve oturumu temizler. Yakalanan akışlar bellekte kalır (indirme için gerekir). */
   close(): void {
-    if (this.win && !this.win.isDestroyed()) this.win.close()
+    const view = this.view
+    if (!view) return
+    this.view = null
+    const host = this.getHost()
+    if (host && !host.isDestroyed()) host.contentView.removeChildView(view)
+    if (!view.webContents.isDestroyed()) view.webContents.close()
+    const ses = this.ses
+    if (ses) {
+      void ses.clearStorageData()
+      void ses.clearCache()
+      void ses.clearAuthCache()
+    }
+    this.emit('closed')
   }
 
   list(): SniffedStream[] {

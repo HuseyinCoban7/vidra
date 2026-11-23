@@ -6,7 +6,9 @@ import type {
   SniffedStream,
   Source
 } from '../../../shared/types'
+import { tr } from '../i18n/tr'
 import { ErrorNotice } from './ErrorNotice'
+import { IconLink } from './Icons'
 import { LinkBar } from './LinkBar'
 import { MediaOptions } from './MediaOptions'
 import { PlaylistView } from './PlaylistView'
@@ -16,6 +18,9 @@ type Props = {
   settings: Settings
   /** Doluysa: kuyruktaki bir indirme için akış yeniden yakalanıyor. */
   recaptureId: string | null
+  /** Panodan önerilen bağlantı (pencere odaklanınca). */
+  suggestedUrl: string | null
+  onDismissSuggestion: () => void
   onQueued: () => void
   onRecaptureDone: () => void
 }
@@ -31,6 +36,8 @@ const failure = (err: unknown): AnalyzeResult => ({
 export function DownloadTab({
   settings,
   recaptureId,
+  suggestedUrl,
+  onDismissSuggestion,
   onQueued,
   onRecaptureDone
 }: Props): React.JSX.Element {
@@ -38,14 +45,14 @@ export function DownloadTab({
   const [busy, setBusy] = useState(false)
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [snifferOpen, setSnifferOpen] = useState(false)
+  const [snifferPage, setSnifferPage] = useState('')
   const [streams, setStreams] = useState<SniffedStream[]>([])
   const [busyStream, setBusyStream] = useState<string | null>(null)
   const [addError, setAddError] = useState<string | null>(null)
 
   useEffect(() => window.vidra.sniffer.onStreams(setStreams), [])
 
-  async function analyze(): Promise<void> {
-    const target = url.trim()
+  async function analyze(target = url.trim()): Promise<void> {
     setBusy(true)
     setAnalysis(null)
     setAddError(null)
@@ -59,10 +66,19 @@ export function DownloadTab({
     }
   }
 
+  function useSuggestion(): void {
+    if (!suggestedUrl) return
+    setUrl(suggestedUrl)
+    onDismissSuggestion()
+    void analyze(suggestedUrl)
+  }
+
   async function openSniffer(): Promise<void> {
+    const page = url.trim()
     setStreams([])
-    await window.vidra.sniffer.open(url.trim())
-    setSnifferOpen(true)
+    setSnifferPage(page)
+    setSnifferOpen(true) // önce panel: sayfa görünümü onun alanına yerleşir
+    await window.vidra.sniffer.open(page)
   }
 
   async function closeSniffer(): Promise<void> {
@@ -84,9 +100,11 @@ export function DownloadTab({
       const result = await window.vidra.sniffer.analyzeStream(stream.id)
       const source: Source | null =
         result.kind === 'video'
-          ? { kind: 'sniffed', streamId: stream.id, url: result.url, pageUrl: url.trim() }
+          ? { kind: 'sniffed', streamId: stream.id, url: result.url, pageUrl: snifferPage }
           : null
       setAnalysis({ result, source })
+      // Akış seçildi: sayfayı kapat (oynayan video sussun). Akışın başlıkları bellekte kalır.
+      if (result.kind === 'video') await closeSniffer()
     } catch (err) {
       setAnalysis({ result: failure(err), source: null })
     } finally {
@@ -108,6 +126,7 @@ export function DownloadTab({
     return (
       <div className="stack">
         <SnifferPanel
+          pageUrl=""
           streams={streams}
           recapture
           busyId={busyStream}
@@ -121,6 +140,21 @@ export function DownloadTab({
   const result = analysis?.result
   return (
     <div className="stack">
+      {suggestedUrl && suggestedUrl !== url.trim() && (
+        <div className="suggest" role="status">
+          <IconLink size={18} />
+          <div className="grow" style={{ minWidth: 0 }}>
+            <strong>{tr.clipboard.title}</strong>
+            <div className="qmeta mono">{suggestedUrl}</div>
+          </div>
+          <button className="btn btn-primary" onClick={useSuggestion}>
+            {tr.link.analyze}
+          </button>
+          <button className="btn btn-ghost" onClick={onDismissSuggestion}>
+            {tr.clipboard.dismiss}
+          </button>
+        </div>
+      )}
       <LinkBar
         url={url}
         onUrl={setUrl}
@@ -130,6 +164,7 @@ export function DownloadTab({
       />
       {snifferOpen && (
         <SnifferPanel
+          pageUrl={snifferPage}
           streams={streams}
           recapture={false}
           busyId={busyStream}

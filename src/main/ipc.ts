@@ -115,6 +115,15 @@ export function registerIpc(d: IpcDeps): void {
   // --- sniffer
   ipcMain.handle(CH.snifferOpen, (_e, url) => d.sniffer.open(assertHttpUrl(url)))
   ipcMain.handle(CH.snifferClose, () => d.sniffer.close())
+  ipcMain.handle(CH.snifferSetBounds, (_e, rect, visible) => {
+    const n = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
+    const r = (rect ?? {}) as Record<string, unknown>
+    d.sniffer.setBounds(
+      { x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height) },
+      visible === true
+    )
+  })
   ipcMain.handle(CH.snifferAnalyzeStream, async (_e, id) => {
     const stream = d.sniffer.get(assertId(id))
     if (!stream) return { kind: 'error', code: 'unknown', message: 'Akış bulunamadı' }
@@ -203,7 +212,11 @@ export function registerIpc(d: IpcDeps): void {
 
   // --- settings
   ipcMain.handle(CH.settingsGet, () => d.store.getSettings())
-  ipcMain.handle(CH.settingsSet, (_e, patch) => d.store.setSettings(sanitizeSettingsPatch(patch)))
+  ipcMain.handle(CH.settingsSet, (_e, patch) => {
+    const next = d.store.setSettings(sanitizeSettingsPatch(patch))
+    d.queue.kick() // eşzamanlı indirme sayısı artırıldıysa yeni indirmeler hemen başlasın
+    return next
+  })
   ipcMain.handle(CH.settingsChooseDir, async () => {
     const options = { properties: ['openDirectory', 'createDirectory'] } as const
     const win = d.getWindow()

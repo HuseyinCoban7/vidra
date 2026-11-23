@@ -144,6 +144,32 @@ export function SettingsView({
             </div>
           </div>
         </div>
+        <div className="setting">
+          <div className="label">
+            {tr.settings.background}
+            <small>{tr.settings.backgroundHint}</small>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={settings.backgroundDownloads}
+              onChange={(e) => void save({ backgroundDownloads: e.target.checked })}
+            />
+          </label>
+        </div>
+        <div className="setting">
+          <div className="label">
+            {tr.settings.clipboardSuggest}
+            <small>{tr.settings.clipboardHint}</small>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={settings.clipboardSuggest}
+              onChange={(e) => void save({ clipboardSuggest: e.target.checked })}
+            />
+          </label>
+        </div>
       </section>
 
       <section className="panel">

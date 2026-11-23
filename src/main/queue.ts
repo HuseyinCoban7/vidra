@@ -15,7 +15,12 @@ type Deps = {
   concurrency: () => number
   now?: () => number
   newId?: () => string
+  /** Gecikmeli iş (testte elle tetiklenir). Varsayılan setTimeout. */
+  schedule?: (fn: () => void, ms: number) => void
 }
+
+/** Ağ hatasında otomatik yeniden deneme gecikmeleri (deneme başına). */
+const RETRY_DELAYS_MS = [5000, 15000, 45000]
 
 type Running = { handle: RunHandle; intent: 'pause' | 'remove' | null; file: string | null }
 
@@ -28,6 +33,9 @@ export class DownloadQueue extends EventEmitter {
   private readonly running = new Map<string, Running>()
   /** Atlanmış (arşivde bulunan) öğeyi bilerek yeniden indirmek için: bir sonraki başlatmada arşiv kullanılmaz. */
   private readonly force = new Set<string>()
+  /** Ağ hatasından sonra yeniden deneme bekleyenler: zamanlayıcı dolana kadar başlatılmaz. */
+  private readonly waiting = new Set<string>()
+  private readonly attempts = new Map<string, number>()
   private closing = false
 
   constructor(private readonly deps: Deps) {
@@ -36,6 +44,16 @@ export class DownloadQueue extends EventEmitter {
 
   list(): QueueItem[] {
     return [...this.items.values()].map((i) => ({ ...i }))
+  }
+
+  /** Çalışan ya da sırada bekleyen indirme var mı (kapatınca tepsiye küçültme kararı için). */
+  hasActive(): boolean {
+    return [...this.items.values()].some((i) => i.status === 'running' || i.status === 'queued')
+  }
+
+  /** Eşzamanlı indirme sayısı artırıldığında yeni indirmeleri hemen başlatır. */
+  kick(): void {
+    this.tick()
   }
 
   restore(): void {
@@ -115,6 +133,8 @@ export class DownloadQueue extends EventEmitter {
     }
     this.items.delete(id)
     this.headers.delete(id)
+    this.waiting.delete(id)
+    this.attempts.delete(id)
     this.deps.store.deleteQueueItem(id)
     this.changed()
     this.tick()
@@ -129,6 +149,9 @@ export class DownloadQueue extends EventEmitter {
   }
 
   private requeue(item: QueueItem): void {
+    // Elle yeniden kuyruğa alma otomatik deneme sayacını sıfırlar.
+    this.waiting.delete(item.id)
+    this.attempts.delete(item.id)
     item.status = 'queued'
     item.error = null
     item.progress = null
@@ -146,7 +169,9 @@ export class DownloadQueue extends EventEmitter {
   private tick(): void {
     if (this.closing) return
     while (this.running.size < this.deps.concurrency()) {
-      const next = [...this.items.values()].find((i) => i.status === 'queued')
+      const next = [...this.items.values()].find(
+        (i) => i.status === 'queued' && !this.waiting.has(i.id)
+      )
       if (!next) return
       this.start(next)
     }
@@ -199,9 +224,29 @@ export class DownloadQueue extends EventEmitter {
           'Canlı yayın ya da liste değişmiş: beklenen video bu sırada değil. Listeyi yeniden analiz edin.'
       }
     } else {
-      item.status = 'failed'
-      item.error = classifyError(stderr)
+      const error = classifyError(stderr)
+      const tried = this.attempts.get(item.id) ?? 0
+      if (error.code === 'network' && tried < RETRY_DELAYS_MS.length && !this.closing) {
+        // Ağ koptu: kısa bir beklemeden sonra kendiliğinden yeniden dene (yarım dosyadan sürer).
+        const delay = RETRY_DELAYS_MS[tried]
+        this.attempts.set(item.id, tried + 1)
+        this.waiting.add(item.id)
+        item.status = 'queued'
+        item.error = {
+          code: 'network',
+          message: `Bağlantı koptu; ${delay / 1000} sn sonra yeniden denenecek (${tried + 1}/${RETRY_DELAYS_MS.length})`
+        }
+        const schedule = this.deps.schedule ?? ((fn, ms) => void setTimeout(fn, ms))
+        schedule(() => {
+          if (this.waiting.delete(item.id)) this.tick()
+        }, delay)
+      } else {
+        item.status = 'failed'
+        item.error = error
+        this.attempts.delete(item.id)
+      }
     }
+    if (item.status === 'done') this.attempts.delete(item.id)
     this.save(item)
     this.tick()
   }

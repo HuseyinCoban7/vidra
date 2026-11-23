@@ -54,7 +54,7 @@ function fakeRun(args: string[]): FakeRun {
   return h
 }
 
-const make = (): DownloadQueue =>
+const make = (extra: Partial<ConstructorParameters<typeof DownloadQueue>[0]> = {}): DownloadQueue =>
   new DownloadQueue({
     store,
     run: fakeRun,
@@ -65,7 +65,8 @@ const make = (): DownloadQueue =>
     },
     concurrency: () => concurrency,
     now: () => ++n,
-    newId: () => `id${n}`
+    newId: () => `id${n}`,
+    ...extra
   })
 
 const req = (i: number): DownloadRequest => ({
@@ -275,4 +276,54 @@ test('sniffed page already downloaded is skipped', () => {
   const it = q.add(sniffedReq('https://p/ep1'), { Referer: 'https://p' })
   expect(it.status).toBe('skipped')
   expect(runs).toHaveLength(0)
+})
+
+test('network failures are retried automatically up to 3 times with growing delays', async () => {
+  const timers: Array<{ fn: () => void; ms: number }> = []
+  const q = make({ schedule: (fn, ms) => void timers.push({ fn, ms }) })
+  q.add(req(1))
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    runs.at(-1)!.emitErr('ERROR: Unable to download webpage: getaddrinfo failed')
+    runs.at(-1)!.exit(1)
+    await flush()
+    expect(q.list()[0]).toMatchObject({ status: 'queued', error: { code: 'network' } })
+    expect(runs).toHaveLength(attempt) // zamanlayıcı dolmadan yeniden başlamaz
+    timers.at(-1)!.fn()
+    expect(runs).toHaveLength(attempt + 1)
+  }
+  expect(timers.map((t) => t.ms)).toEqual([5000, 15000, 45000])
+  runs.at(-1)!.emitErr('ERROR: Unable to download webpage: getaddrinfo failed')
+  runs.at(-1)!.exit(1)
+  await flush()
+  expect(q.list()[0].status).toBe('failed')
+})
+
+test('non-network failures are not retried automatically', async () => {
+  const timers: Array<{ fn: () => void; ms: number }> = []
+  const q = make({ schedule: (fn, ms) => void timers.push({ fn, ms }) })
+  q.add(req(1))
+  runs[0].emitErr('ERROR: [generic] Unsupported URL: x')
+  runs[0].exit(1)
+  await flush()
+  expect(q.list()[0].status).toBe('failed')
+  expect(timers).toHaveLength(0)
+})
+
+test('kick starts more downloads after concurrency is raised', () => {
+  concurrency = 1
+  const q = make()
+  q.add(req(1))
+  q.add(req(2))
+  expect(runs).toHaveLength(1)
+  concurrency = 2
+  q.kick()
+  expect(runs).toHaveLength(2)
+})
+
+test('hasActive reports running or queued work', () => {
+  concurrency = 0
+  const q = make()
+  expect(q.hasActive()).toBe(false)
+  q.add(req(1))
+  expect(q.hasActive()).toBe(true)
 })

@@ -24,6 +24,7 @@ function App(): React.JSX.Element {
   const [updates, setUpdates] = useState<BinaryStatus[]>([])
   const [tab, setTab] = useState<Tab>('download')
   const [recaptureId, setRecaptureId] = useState<string | null>(null)
+  const [suggestedUrl, setSuggestedUrl] = useState<string | null>(null)
 
   const refreshBinaries = useCallback(() => {
     void window.vidra.binaries.status().then(setBinaries)
@@ -35,9 +36,13 @@ function App(): React.JSX.Element {
     void window.vidra.queue.list().then(setQueue)
     const offQueue = window.vidra.queue.onChanged(setQueue)
     const offUpdates = window.vidra.binaries.onUpdatesAvailable(setUpdates)
+    const offNavigate = window.vidra.app.onNavigate((t) => setTab(t))
+    const offClipboard = window.vidra.app.onClipboardUrl(setSuggestedUrl)
     return () => {
       offQueue()
       offUpdates()
+      offNavigate()
+      offClipboard()
     }
   }, [refreshBinaries])
 
@@ -117,6 +122,8 @@ function App(): React.JSX.Element {
               <DownloadTab
                 settings={settings}
                 recaptureId={recaptureId}
+                suggestedUrl={suggestedUrl}
+                onDismissSuggestion={() => setSuggestedUrl(null)}
                 onQueued={() => setTab('queue')}
                 onRecaptureDone={() => {
                   setRecaptureId(null)

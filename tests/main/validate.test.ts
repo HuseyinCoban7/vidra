@@ -117,3 +117,11 @@ test('settings patch accepts speed options', () => {
   expect(() => sanitizeSettingsPatch({ speedBoost: 'yes' })).toThrow()
   expect(() => sanitizeSettingsPatch({ connections: 'many' })).toThrow()
 })
+
+test('settings patch accepts background and clipboard switches', () => {
+  expect(sanitizeSettingsPatch({ backgroundDownloads: false, clipboardSuggest: true })).toEqual({
+    backgroundDownloads: false,
+    clipboardSuggest: true
+  })
+  expect(() => sanitizeSettingsPatch({ clipboardSuggest: 1 })).toThrow()
+})

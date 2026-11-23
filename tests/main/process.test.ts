@@ -63,3 +63,11 @@ test('splits lines on a lone carriage return (aria2c redraws its progress with C
   await h.done
   expect(lines).toEqual(['[#a 1MiB]', '[#a 2MiB]', 'done'])
 })
+
+test('runCollect gives up after the timeout instead of hanging', async () => {
+  const t0 = Date.now()
+  const r = await runCollect(node, ['-e', 'setTimeout(() => {}, 8000)'], { timeoutMs: 300 })
+  expect(r.code).toBeNull()
+  expect(r.stderr).toMatch(/timed out/)
+  expect(Date.now() - t0).toBeLessThan(4000)
+})

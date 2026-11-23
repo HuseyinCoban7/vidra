@@ -162,6 +162,12 @@ export function sanitizeSettingsPatch(v: unknown): Partial<Settings> {
   if (v.subtitleLangs !== undefined) out.subtitleLangs = langs(v.subtitleLangs)
   if (v.autoSubs !== undefined) out.autoSubs = bool(v.autoSubs, 'otomatik altyazı')
   if (v.speedBoost !== undefined) out.speedBoost = bool(v.speedBoost, 'hızlandırma')
+  if (v.backgroundDownloads !== undefined) {
+    out.backgroundDownloads = bool(v.backgroundDownloads, 'arka planda indirme')
+  }
+  if (v.clipboardSuggest !== undefined) {
+    out.clipboardSuggest = bool(v.clipboardSuggest, 'pano önerisi')
+  }
   if (v.connections !== undefined) {
     if (typeof v.connections !== 'number' || !Number.isFinite(v.connections)) {
       throw new Error('Geçersiz bağlantı sayısı')

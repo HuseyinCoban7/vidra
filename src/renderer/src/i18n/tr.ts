@@ -50,10 +50,12 @@ export const tr = {
   } satisfies Record<ErrorCode, string>,
   sniffer: {
     title: 'Sayfada ara',
-    hint: 'Açılan pencerede videoyu oynat; yakalanan akışlar burada belirir.',
+    hint: 'Aşağıdaki sayfada videoyu oynat; yakalanan akışlar altında belirir.',
     recaptureHint:
-      'Bu indirmenin akışı yeniden yakalanmalı. Açılan pencerede videoyu oynat, sonra akışı seç.',
+      'Bu indirmenin akışı yeniden yakalanmalı. Aşağıdaki sayfada videoyu oynat, sonra akışı seç.',
     empty: 'Henüz akış yakalanmadı…',
+    viewLabel: 'Sayfa',
+    found: 'Yakalanan akışlar',
     use: 'Bu akışı kullan',
     attach: 'Bu indirmeye bağla',
     close: 'Pencereyi kapat',
@@ -128,6 +130,11 @@ export const tr = {
     container: 'Varsayılan dosya türü',
     audioFormat: 'Sadece ses biçimi',
     concurrency: 'Aynı anda indirme',
+    background: 'Kapatınca arka planda indirmeye devam et',
+    backgroundHint:
+      'İndirme sürerken çarpıya basılırsa Vidra tepside çalışır; bitince bildirim gelir.',
+    clipboardSuggest: 'Panodaki bağlantıyı öner',
+    clipboardHint: 'Vidra’ya geçtiğinde panoda bir video bağlantısı varsa analiz etmeyi önerir.',
     speedBoost: 'Çok bağlantılı indirme (aria2c)',
     speedBoostHint:
       'Dosyayı birden çok bağlantıyla indirir; sunucu bağlantı başına hız sınırlıyorsa belirgin hızlanır.',
@@ -147,5 +154,6 @@ export const tr = {
     update: 'Güncelle',
     upToDate: 'Güncel'
   },
-  update: { available: 'Yeni sürüm hazır', update: 'Güncelle', dismiss: 'Kapat' }
+  update: { available: 'Yeni sürüm hazır', update: 'Güncelle', dismiss: 'Kapat' },
+  clipboard: { title: 'Panoda bir video bağlantısı var', dismiss: 'Yoksay' }
 }

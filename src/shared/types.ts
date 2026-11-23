@@ -105,6 +105,10 @@ export type Settings = {
   speedBoost: boolean
   /** Dosya başına bağlantı / paralel parça sayısı (1–16). */
   connections: number
+  /** Pencere kapatılınca indirme sürüyorsa uygulama tepside çalışmaya devam eder. */
+  backgroundDownloads: boolean
+  /** Pencere odaklanınca panodaki video bağlantısını önerir. */
+  clipboardSuggest: boolean
 }
 /** aria2c isteğe bağlıdır (hızlandırıcı); diğer üçü uygulamanın çalışması için gerekir. */
 export type BinaryName = 'yt-dlp' | 'ffmpeg' | 'deno' | 'aria2c'

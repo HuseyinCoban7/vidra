@@ -116,7 +116,14 @@ export function QueueView({ items, onRecapture }: Props): React.JSX.Element {
             </div>
             <div className="qmeta">
               {item.status === 'failed' && item.error ? (
-                <span className="bad">{item.error.message}</span>
+                // Bilinen hata türlerinde Türkçe açıklama; yt-dlp'nin ham satırı ipucu olarak durur.
+                <span className="bad" title={item.error.message}>
+                  {item.error.code === 'unknown' || item.error.code === 'live'
+                    ? item.error.message
+                    : tr.errors[item.error.code]}
+                </span>
+              ) : item.status === 'queued' && item.error ? (
+                <span>{item.error.message}</span>
               ) : (
                 meta.join('  ·  ')
               )}

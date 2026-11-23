@@ -29,6 +29,17 @@ export interface VidraApi {
     onStreams(cb: (s: SniffedStream[]) => void): Unsubscribe
     analyzeStream(streamId: string): Promise<AnalyzeResult>
     useForItem(itemId: string, streamId: string): Promise<void>
+    /** Gömülü sayfa görünümünün ana penceredeki yeri (CSS px); görünmüyorsa visible=false. */
+    setBounds(
+      rect: { x: number; y: number; width: number; height: number },
+      visible: boolean
+    ): Promise<void>
+  }
+  app: {
+    /** Bildirime tıklanınca ana süreç hangi sekmenin açılacağını söyler. */
+    onNavigate(cb: (tab: 'queue') => void): Unsubscribe
+    /** Pencere odaklanınca panoda bir video bağlantısı varsa önerilir. */
+    onClipboardUrl(cb: (url: string) => void): Unsubscribe
   }
   queue: {
     list(): Promise<QueueItem[]>
@@ -66,6 +77,9 @@ export const CH = {
   snifferStreams: 'sniffer:streams',
   snifferAnalyzeStream: 'sniffer:analyzeStream',
   snifferUseForItem: 'sniffer:useForItem',
+  snifferSetBounds: 'sniffer:setBounds',
+  appNavigate: 'app:navigate',
+  appClipboardUrl: 'app:clipboardUrl',
   queueList: 'queue:list',
   queueAdd: 'queue:add',
   queuePause: 'queue:pause',

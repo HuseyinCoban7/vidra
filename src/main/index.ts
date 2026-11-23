@@ -1,12 +1,15 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, clipboard, Menu, nativeImage, Notification, Tray } from 'electron'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import type { Settings } from '../shared/types'
+import { CH } from '../shared/ipc'
+import type { QueueStatus, Settings } from '../shared/types'
 import { Analyzer } from './analyzer'
 import { BinaryManager } from './binaries/manager'
+import { pickClipboardUrl } from './clipboard'
 import { notifyOutdated, registerIpc, type IpcDeps } from './ipc'
+import { detectFinished } from './notify'
 import { getAppPaths } from './paths'
 import { runCollect, runProcess } from './process'
 import { DownloadQueue } from './queue'
@@ -16,6 +19,9 @@ import { Store } from './store'
 import { buildDownloadArgs } from './ytdlp/args'
 
 let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+/** before-quit geldi mi: true iken pencere kapatma isteği tepsiye saklanmaz, uygulama gerçekten kapanır. */
+let quitting = false
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -53,6 +59,38 @@ function createWindow(): BrowserWindow {
   return win
 }
 
+function showWindow(): void {
+  if (!mainWindow) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+function send(channel: string, payload: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
+}
+
+function notify(title: string, body: string, onClick?: () => void): void {
+  if (!Notification.isSupported()) return
+  const n = new Notification({ title, body, icon })
+  if (onClick) n.on('click', onClick)
+  n.show()
+}
+
+function createTray(): void {
+  tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 16, height: 16 }))
+  tray.setToolTip('Vidra')
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Vidra’yı göster', click: showWindow },
+      { type: 'separator' },
+      { label: 'Çık (indirmeler duraklatılır)', click: () => app.quit() }
+    ])
+  )
+  tray.on('click', showWindow)
+  tray.on('double-click', showWindow)
+}
+
 async function start(): Promise<void> {
   electronApp.setAppUserModelId('local.vidra.app')
   app.on('browser-window-created', (_, window) => {
@@ -74,7 +112,9 @@ async function start(): Promise<void> {
     subtitleLangs: ['tr', 'en'],
     autoSubs: false,
     speedBoost: true,
-    connections: 8
+    connections: 8,
+    backgroundDownloads: true,
+    clipboardSuggest: true
   }
   const store = new Store(paths.db, defaults)
   const binaries = new BinaryManager(paths.bin)
@@ -102,7 +142,7 @@ async function start(): Promise<void> {
   queue.restore()
 
   const blocker = await loadBlocker(join(app.getAppPath(), 'resources', 'adblock.bin'))
-  const sniffer = new Sniffer(blocker)
+  const sniffer = new Sniffer(blocker, () => mainWindow)
 
   const deps: IpcDeps = {
     getWindow: () => mainWindow,
@@ -117,7 +157,51 @@ async function start(): Promise<void> {
   registerIpc(deps)
 
   const win = createWindow()
+  createTray()
+
+  // Bildirim: pencere gizli ya da arka plandayken biten/başarısız olan indirmeler.
+  const lastStatus = new Map<string, QueueStatus>()
+  queue.on('changed', (items) => {
+    const { done, failed } = detectFinished(lastStatus, items)
+    if (mainWindow?.isVisible() && mainWindow.isFocused()) return
+    const openQueue = (): void => {
+      showWindow()
+      send(CH.appNavigate, 'queue')
+    }
+    for (const it of done) notify('İndirme tamamlandı', it.request.title, openQueue)
+    for (const it of failed) notify('İndirme başarısız', it.request.title, openQueue)
+  })
+
+  // Çarpı: indirme sürüyorsa ve ayar açıksa pencere tepsiye saklanır, indirmeler devam eder.
+  let toldAboutTray = false
+  win.on('close', (e) => {
+    if (quitting || !store.getSettings().backgroundDownloads || !queue.hasActive()) return
+    e.preventDefault()
+    sniffer.close()
+    win.hide()
+    if (!toldAboutTray) {
+      toldAboutTray = true
+      notify(
+        'Vidra arka planda çalışıyor',
+        'İndirmeler sürüyor. Açmak ya da çıkmak için görev çubuğundaki tepsi simgesini kullan.',
+        showWindow
+      )
+    }
+  })
   win.on('closed', () => sniffer.close())
+
+  // Pano önerisi: yalnız pencere odaklanınca okunur, yalnız tek başına bir http(s) bağlantısıysa iletilir.
+  let lastSuggested: string | null = null
+  win.on('focus', () => {
+    if (!store.getSettings().clipboardSuggest) return
+    void Promise.resolve(clipboard.readText()).then((text) => {
+      const url = pickClipboardUrl(text, lastSuggested)
+      if (!url) return
+      lastSuggested = url
+      send(CH.appClipboardUrl, url)
+    })
+  })
+
   win.webContents.once('did-finish-load', () => {
     setTimeout(() => {
       notifyOutdated(deps).catch((err) =>
@@ -126,15 +210,17 @@ async function start(): Promise<void> {
     }, 1500)
   })
 
-  // Çıkarken çalışan indirmeleri duraklat: yt-dlp/ffmpeg alt süreçleri arkada kalmasın.
-  let quitting = false
+  // Çıkarken çalışan indirmeleri duraklat: yt-dlp/ffmpeg/aria2c alt süreçleri arkada kalmasın.
+  let shuttingDown = false
   app.on('before-quit', (e) => {
-    if (quitting) return
-    e.preventDefault()
     quitting = true
+    if (shuttingDown) return
+    e.preventDefault()
+    shuttingDown = true
     // shutdown(): çalışanları duraklatır ve sıradakileri başlatmaz; sonra Store kapanır.
     void queue.shutdown().finally(() => {
       store.close()
+      tray?.destroy()
       app.quit()
     })
   })
@@ -143,11 +229,7 @@ async function start(): Promise<void> {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
-    if (!mainWindow) return
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.focus()
-  })
+  app.on('second-instance', showWindow)
 
   app.whenReady().then(start)
 

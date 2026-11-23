@@ -11,7 +11,10 @@ export class Analyzer {
 
   async analyze(url: string, headers?: Record<string, string>): Promise<AnalyzeResult> {
     const args = buildAnalyzeArgs(url, { headers, denoPath: this.deps.denoPath })
-    const r = await (this.deps.collect ?? runCollect)(this.deps.ytdlp, args)
+    // Büyük kanal listeleri birkaç dakika sürebilir; 3 dakikadan uzunsa takılmış sayılır.
+    const r = await (this.deps.collect ?? runCollect)(this.deps.ytdlp, args, {
+      timeoutMs: 180_000
+    })
     if (r.code !== 0) return { kind: 'error', ...classifyError(r.stderr) }
     try {
       return parseInfoJson(JSON.parse(r.stdout), url)

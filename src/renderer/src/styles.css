@@ -811,3 +811,40 @@ input[type='range'] {
 .tool .bar {
   grid-column: 1 / -1;
 }
+
+/* ---------- gömülü sayfa (sniffer) ---------- */
+.sniff-view {
+  height: 460px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      color-mix(in srgb, var(--violet) 14%, transparent),
+      transparent 60%
+    ),
+    var(--night-2);
+}
+.sniffer .panel-title .hint {
+  margin-left: auto;
+}
+
+/* ---------- pano önerisi ---------- */
+.suggest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 18px;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line));
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--amber) 9%, var(--night));
+}
+.suggest > svg {
+  flex: none;
+  color: var(--amber);
+}
+.suggest .qmeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -26,7 +26,12 @@ const api: VidraApi = {
     close: () => invoke(CH.snifferClose),
     onStreams: (cb) => on(CH.snifferStreams, cb),
     analyzeStream: (streamId) => invoke(CH.snifferAnalyzeStream, streamId),
-    useForItem: (itemId, streamId) => invoke(CH.snifferUseForItem, itemId, streamId)
+    useForItem: (itemId, streamId) => invoke(CH.snifferUseForItem, itemId, streamId),
+    setBounds: (rect, visible) => invoke(CH.snifferSetBounds, rect, visible)
+  },
+  app: {
+    onNavigate: (cb) => on(CH.appNavigate, cb),
+    onClipboardUrl: (cb) => on(CH.appClipboardUrl, cb)
   },
   queue: {
     list: () => invoke(CH.queueList),

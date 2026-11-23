@@ -7,7 +7,7 @@ Tasarım: [docs/superpowers/specs/2026-11-23-video-downloader-design.md](docs/su
 ## Ne yapar
 
 - Birçok siteyi `yt-dlp` ile çözer (sosyal medya, video siteleri, +18 siteler, DRM'siz film/dizi siteleri).
-- `yt-dlp` tanımayan sitelerde **Sayfada video ara** ile sayfanın yüklediği `.m3u8` / `.mpd` / video akışını yakalar. Hiçbir siteye özel kural içermez.
+- `yt-dlp` tanımayan sitelerde **Sayfada ara** ile sayfa uygulamanın içinde, izole bir görünümde açılır; sayfanın yüklediği `.m3u8` / `.mpd` / video akışını yakalar. Hiçbir siteye özel kural içermez.
 - Altyazıyı videoya **gömülü iz** olarak ekler (MKV/MP4). Görüntü/ses yeniden kodlanmaz (`-c copy`), senkron kaymaz.
 - Kuyruk: eşzamanlı indirme sayısı, duraklat/devam, yarıda kalanı sürdürme, aynı videoyu tekrar indirmeme.
 - Sadece ses (MP3/M4A), dosya adı şablonu (ör. `Dizi - S01E03 - Bölüm Adı`).
@@ -62,3 +62,7 @@ npm run build:win    # dist\ altında NSIS kurulum paketi üretir
 ```
 
 Mimari: Electron ana süreci (`src/main`) alt süreç olarak `yt-dlp`/`ffmpeg` çalıştırır; React arayüzü (`src/renderer`) yalnızca `src/preload` üzerinden açılan dar, tipli `window.vidra` API'sini görür (`contextIsolation`, `sandbox`, sıkı CSP).
+
+## Arka planda indirme
+
+İndirme sürerken pencere kapatılırsa Vidra görev çubuğu tepsisinde çalışmaya devam eder; biten ya da başarısız olan indirmeler Windows bildirimiyle haber verilir. Tepsi simgesinden pencere açılır ya da "Çık" ile kapatılır (çıkarken indirmeler duraklatılır, yeniden açınca kaldığı yerden sürer). Ayarlar → İndirme'den kapatılabilir. Ağ koparsa indirme 5, 15 ve 45 sn sonra kendiliğinden yeniden denenir.

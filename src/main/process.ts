@@ -71,15 +71,35 @@ export function runProcess(exe: string, args: string[]): RunHandle {
 /** Tüm çıktıyı toplar (yt-dlp -J gibi tek JSON döndüren çağrılar için). */
 export function runCollect(
   exe: string,
-  args: string[]
+  args: string[],
+  opts: { timeoutMs?: number } = {}
 ): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawnQuiet(exe, args)
     let stdout = ''
     let stderr = ''
+    let settled = false
+    const finish = (r: { code: number | null; stdout: string; stderr: string }): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(r)
+    }
+    // Takılan bir analiz arayüzü sonsuza kadar "Analiz ediliyor…"da bırakmasın.
+    const timer = opts.timeoutMs
+      ? setTimeout(() => {
+          child.kill()
+          if (child.pid !== undefined) void killTree(child.pid)
+          finish({
+            code: null,
+            stdout,
+            stderr: `${stderr}ERROR: Analysis timed out after ${Math.round(opts.timeoutMs! / 1000)}s`
+          })
+        }, opts.timeoutMs)
+      : undefined
     child.stdout?.setEncoding('utf8').on('data', (c: string) => (stdout += c))
     child.stderr?.setEncoding('utf8').on('data', (c: string) => (stderr += c))
-    child.on('error', (err) => resolve({ code: null, stdout, stderr: `${stderr}${String(err)}` }))
-    child.on('close', (code) => resolve({ code, stdout, stderr }))
+    child.on('error', (err) => finish({ code: null, stdout, stderr: `${stderr}${String(err)}` }))
+    child.on('close', (code) => finish({ code, stdout, stderr }))
   })
 }
