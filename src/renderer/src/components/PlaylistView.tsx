@@ -40,7 +40,13 @@ export function PlaylistView({ info, settings, onQueue }: Props): React.JSX.Elem
     const reqs: DownloadRequest[] = info.entries
       .filter((e) => selected.has(e.index))
       .map((e) => ({
-        source: { kind: 'url', url: info.url, playlistIndex: e.index },
+        // expectId: sıra numarası kayarsa (listeye yeni video eklendi) yanlış bölüm inmesin, yt-dlp dursun.
+        source: {
+          kind: 'url',
+          url: info.url,
+          playlistIndex: e.index,
+          ...(e.id && /^[\w.-]{1,64}$/.test(e.id) ? { expectId: e.id } : {})
+        },
         title: e.title,
         mode: audioOnly ? 'audio' : 'av',
         videoFormatId: null,

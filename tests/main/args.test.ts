@@ -3,6 +3,7 @@ import {
   buildAnalyzeArgs,
   buildDownloadArgs,
   literalTemplate,
+  pickFreeName,
   resolveTemplate
 } from '../../src/main/ytdlp/args'
 import type { DownloadRequest, Settings } from '../../src/shared/types'
@@ -74,13 +75,45 @@ test('subtitles embedded only when selected', () => {
 })
 
 test('subtitles are embedded without leaving a sidecar file', () => {
-  // Açık --write-subs verilirse yt-dlp gömdükten sonra .vtt/.srt yan dosyasını silmez.
+  // --embed-subs tek başına: --write-auto-subs verilince manuel altyazılar düşer (ölçüldü: yalnız "eng"
+  // gömüldü). --write-subs + --compat-options no-keep-subs: ikisi de gömülür, yan dosya silinir.
   const manual = buildDownloadArgs({ ...base, subtitleLangs: ['tr'], autoSubs: false }, ctx)
-  expect(manual).toContain('--embed-subs')
-  expect(manual).not.toContain('--write-subs')
+  expect(manual).toEqual(expect.arrayContaining(['--write-subs', '--embed-subs']))
+  expect(after(manual, '--compat-options')).toBe('no-keep-subs')
   expect(manual).not.toContain('--write-auto-subs')
   const auto = buildDownloadArgs({ ...base, subtitleLangs: ['tr'], autoSubs: true }, ctx)
-  expect(auto).not.toContain('--write-subs')
+  expect(auto).toEqual(expect.arrayContaining(['--write-subs', '--write-auto-subs']))
+  expect(buildDownloadArgs(base, ctx)).not.toContain('--compat-options')
+})
+
+test('ignores the user yt-dlp config files', () => {
+  expect(buildDownloadArgs(base, ctx)[0]).toBe('--ignore-config')
+  expect(buildAnalyzeArgs('https://x', { denoPath: 'd' })[0]).toBe('--ignore-config')
+})
+
+test('live streams and unexpected playlist entries are rejected with --break-match-filters (exit 101)', () => {
+  expect(after(buildDownloadArgs(base, ctx), '--break-match-filters')).toBe('!is_live')
+  const a = buildDownloadArgs(
+    {
+      ...base,
+      source: { kind: 'url', url: 'https://x/pl', playlistIndex: 4, expectId: 'abc_1' }
+    },
+    ctx
+  )
+  expect(after(a, '--break-match-filters')).toBe('!is_live & id = "abc_1"')
+})
+
+test('noArchive drops the download archive so a skipped item can be fetched again', () => {
+  expect(buildDownloadArgs(base, { ...ctx, noArchive: true })).not.toContain('--download-archive')
+  expect(buildDownloadArgs(base, ctx)).toContain('--download-archive')
+})
+
+test('pickFreeName avoids existing files, partial files and pending names', () => {
+  expect(pickFreeName('Film', [])).toBe('Film')
+  expect(pickFreeName('Film', ['film.mkv'])).toBe('Film (2)')
+  expect(pickFreeName('Film', ['Film.mkv', 'Film (2).mkv.part'])).toBe('Film (3)')
+  expect(pickFreeName('Film', ['Film (2).f137.mp4.part', 'Film.mkv'])).toBe('Film (3)')
+  expect(pickFreeName('Film', ['Filmler.mkv'])).toBe('Film')
 })
 
 test('audio-only mode', () => {

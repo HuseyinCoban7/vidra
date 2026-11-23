@@ -80,6 +80,13 @@ function source(v: unknown): Source {
       }
       out.playlistIndex = v.playlistIndex as number
     }
+    if (v.expectId !== undefined) {
+      // --break-match-filters ifadesine girer: tırnak/boşluk/operatör taşıyamaz.
+      if (typeof v.expectId !== 'string' || !/^[\w.-]{1,64}$/.test(v.expectId)) {
+        throw new Error('Geçersiz video kimliği')
+      }
+      out.expectId = v.expectId
+    }
     return out
   }
   if (v.kind === 'sniffed') {

@@ -80,12 +80,13 @@ async function start(): Promise<void> {
   const queue = new DownloadQueue({
     store,
     run: (args) => runProcess(binaries.paths.ytdlp, args),
-    buildArgs: (req, headers) =>
+    buildArgs: (req, headers, opts) =>
       buildDownloadArgs(req, {
         ffmpegDir: binaries.paths.ffmpegDir,
         denoPath: binaries.paths.deno,
         archivePath: paths.archive,
-        headers
+        headers,
+        noArchive: opts?.noArchive
       }),
     // yt-dlp henüz kurulmadıysa kuyruk bekler, hatalı "başarısız" kayıtları oluşturmaz.
     concurrency: () => (existsSync(binaries.paths.ytdlp) ? store.getSettings().concurrency : 0)
@@ -120,14 +121,10 @@ async function start(): Promise<void> {
   let quitting = false
   app.on('before-quit', (e) => {
     if (quitting) return
-    const running = queue.list().filter((i) => i.status === 'running')
-    if (running.length === 0) {
-      store.close()
-      return
-    }
     e.preventDefault()
     quitting = true
-    void Promise.all(running.map((i) => queue.pause(i.id))).finally(() => {
+    // shutdown(): çalışanları duraklatır ve sıradakileri başlatmaz; sonra Store kapanır.
+    void queue.shutdown().finally(() => {
       store.close()
       app.quit()
     })

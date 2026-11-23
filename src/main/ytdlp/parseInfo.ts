@@ -31,11 +31,24 @@ function parseSubtitles(info: Raw): SubtitleTrack[] {
 function parsePlaylist(info: Raw, url: string): AnalyzeResult {
   const entries: PlaylistEntry[] = []
   const raw = Array.isArray(info.entries) ? info.entries : []
+
+  // Kanal kökü (ör. youtube.com/@kanal): girdiler video değil, sekme listeleridir (Videos/Live/Shorts).
+  // "Videos" sekmesini (yoksa ilkini) seçip onun videolarıyla ve adresiyle devam ederiz.
+  const objects = raw.filter(isObj)
+  if (objects.length > 0 && objects.every((e) => e._type === 'playlist')) {
+    const tab =
+      objects.find((e) => str(e.webpage_url)?.replace(/\/$/, '').endsWith('/videos')) ?? objects[0]
+    return parsePlaylist(tab, str(tab.webpage_url) ?? url)
+  }
+
   raw.forEach((e, i) => {
     if (!isObj(e)) return // yt-dlp bazen erişilemeyen girdiyi null bırakır; sıra korunur
+    // Canlı/yaklaşan yayınlar desteklenmiyor (sonsuz kayıt olurdu); sıra numarası korunur.
+    if (e.live_status === 'is_live' || e.live_status === 'is_upcoming') return
     const index = i + 1
     entries.push({
       index,
+      id: str(e.id),
       url: str(e.url) ?? str(e.webpage_url) ?? url,
       title: str(e.title) ?? `#${index}`,
       durationSec: num(e.duration)

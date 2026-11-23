@@ -11,7 +11,7 @@ type Headers = Record<string, string>
 type Deps = {
   store: Store
   run: (args: string[]) => RunHandle
-  buildArgs: (req: DownloadRequest, headers?: Headers) => string[]
+  buildArgs: (req: DownloadRequest, headers?: Headers, opts?: { noArchive?: boolean }) => string[]
   concurrency: () => number
   now?: () => number
   newId?: () => string
@@ -26,6 +26,9 @@ export class DownloadQueue extends EventEmitter {
   private readonly items = new Map<string, QueueItem>()
   private readonly headers = new Map<string, Headers>()
   private readonly running = new Map<string, Running>()
+  /** Atlanmış (arşivde bulunan) öğeyi bilerek yeniden indirmek için: bir sonraki başlatmada arşiv kullanılmaz. */
+  private readonly force = new Set<string>()
+  private closing = false
 
   constructor(private readonly deps: Deps) {
     super()
@@ -93,7 +96,15 @@ export class DownloadQueue extends EventEmitter {
 
   retry(id: string): void {
     const item = this.items.get(id)
-    if (item && !this.running.has(id) && item.status !== 'needs-recapture') this.requeue(item)
+    if (!item || this.running.has(id) || item.status === 'needs-recapture') return
+    if (item.status === 'skipped') this.force.add(id)
+    this.requeue(item)
+  }
+
+  /** Çıkışta: çalışanları duraklatır ve sıradakileri BAŞLATMAZ (aksi halde uygulama kapandıktan sonra arkada indirir). */
+  async shutdown(): Promise<void> {
+    this.closing = true
+    await Promise.all([...this.running.keys()].map((id) => this.pause(id)))
   }
 
   async remove(id: string): Promise<void> {
@@ -133,6 +144,7 @@ export class DownloadQueue extends EventEmitter {
   }
 
   private tick(): void {
+    if (this.closing) return
     while (this.running.size < this.deps.concurrency()) {
       const next = [...this.items.values()].find((i) => i.status === 'queued')
       if (!next) return
@@ -141,7 +153,8 @@ export class DownloadQueue extends EventEmitter {
   }
 
   private start(item: QueueItem): void {
-    const handle = this.deps.run(this.deps.buildArgs(item.request, this.headers.get(item.id)))
+    const opts = this.force.delete(item.id) ? { noArchive: true } : undefined
+    const handle = this.deps.run(this.deps.buildArgs(item.request, this.headers.get(item.id), opts))
     const run: Running = { handle, intent: null, file: null }
     this.running.set(item.id, run)
     item.status = 'running'
@@ -177,6 +190,14 @@ export class DownloadQueue extends EventEmitter {
       this.recordHistory(item, run.file)
     } else if (code === 0) {
       item.status = 'skipped' // yt-dlp arşivde buldu, indirecek bir şey yok
+    } else if (code === 101) {
+      // --break-match-filters reddetti: canlı yayın ya da liste sırası değişmiş (beklenen video değil).
+      item.status = 'failed'
+      item.error = {
+        code: 'live',
+        message:
+          'Canlı yayın ya da liste değişmiş: beklenen video bu sırada değil. Listeyi yeniden analiz edin.'
+      }
     } else {
       item.status = 'failed'
       item.error = classifyError(stderr)
@@ -206,7 +227,12 @@ export class DownloadQueue extends EventEmitter {
   }
 
   private persist(item: QueueItem): void {
-    this.deps.store.upsertQueueItem({ ...item, progress: null })
+    try {
+      this.deps.store.upsertQueueItem({ ...item, progress: null })
+    } catch (err) {
+      // Çıkışta Store kapandıktan sonra gelen geç yazımlar yutulur.
+      if (!this.closing) throw err
+    }
   }
 
   private save(item: QueueItem): void {

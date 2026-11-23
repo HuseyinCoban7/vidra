@@ -35,6 +35,18 @@ export function literalTemplate(title: string): string {
   return `${safe || 'video'}.%(ext)s`
 }
 
+/**
+ * `base` adı, klasördeki dosyalarla (kısmi .part/.f137 dosyaları dahil) ve bekleyen adlarla
+ * çakışıyorsa "base (2)", "base (3)"… döner. Aynı adlı yeni indirme eskisinin yolunu "tamamlandı" saymasın.
+ */
+export function pickFreeName(base: string, existing: string[]): string {
+  const names = existing.map((e) => e.toLowerCase())
+  const taken = (n: string): boolean => names.some((e) => e === n || e.startsWith(n + '.'))
+  let name = base
+  for (let i = 2; taken(name.toLowerCase()); i++) name = `${base} (${i})`
+  return name
+}
+
 function headerArgs(headers?: Headers): string[] {
   const out: string[] = []
   for (const [name, value] of Object.entries(headers ?? {})) {
@@ -49,6 +61,8 @@ export function buildAnalyzeArgs(
   o: { headers?: Headers; denoPath: string }
 ): string[] {
   return [
+    // Kullanıcının kendi yt-dlp yapılandırması (-o, -f, --exec, --cookies-from-browser…) karışmasın.
+    '--ignore-config',
     '-J',
     '--flat-playlist',
     '--js-runtimes',
@@ -61,9 +75,17 @@ export function buildAnalyzeArgs(
 
 export function buildDownloadArgs(
   req: DownloadRequest,
-  ctx: { ffmpegDir: string; denoPath: string; archivePath: string; headers?: Headers }
+  ctx: {
+    ffmpegDir: string
+    denoPath: string
+    archivePath: string
+    headers?: Headers
+    /** true: arşiv kullanılmaz (atlanmış bir öğeyi bilerek yeniden indirmek için). */
+    noArchive?: boolean
+  }
 ): string[] {
   const a: string[] = [
+    '--ignore-config',
     '--newline',
     '--progress',
     '--progress-template',
@@ -86,8 +108,16 @@ export function buildDownloadArgs(
     req.template
   ]
 
+  // Canlı yayın sonsuza kadar kaydedilirdi; liste sırasıyla indirirken beklenen video değilse de dur.
+  // Reddedilirse yt-dlp 101 koduyla çıkar (--match-filters sessizce 0 verirdi).
+  const filter =
+    req.source.kind === 'url' && req.source.expectId
+      ? `!is_live & id = "${req.source.expectId}"`
+      : '!is_live'
+  a.push('--break-match-filters', filter)
+
   if (req.source.kind === 'url') {
-    a.push('--download-archive', ctx.archivePath)
+    if (!ctx.noArchive) a.push('--download-archive', ctx.archivePath)
     if (req.source.playlistIndex !== undefined) {
       a.push('--playlist-items', String(req.source.playlistIndex))
     }
@@ -111,10 +141,17 @@ export function buildDownloadArgs(
     // kendi kabında (.mp4) kalırdı. --remux-video kayıpsız (-c copy) olarak seçilen kaba çevirir.
     a.push('--remux-video', req.container)
     if (req.subtitleLangs.length > 0) {
-      // Bilerek --write-subs yok: açıkça verilirse yt-dlp gömdükten sonra yan dosyayı (.vtt) silmez.
-      // --embed-subs tek başına altyazıyı indirir, gömer ve geçici dosyayı temizler.
+      // --embed-subs tek başına: --write-auto-subs verilince manuel altyazılar düşer (ölçüldü).
+      // --write-subs ikisini de getirir; yan dosya --compat-options no-keep-subs ile silinir.
+      a.push('--write-subs')
       if (req.autoSubs) a.push('--write-auto-subs')
-      a.push('--sub-langs', req.subtitleLangs.join(','), '--embed-subs')
+      a.push(
+        '--sub-langs',
+        req.subtitleLangs.join(','),
+        '--embed-subs',
+        '--compat-options',
+        'no-keep-subs'
+      )
     }
   }
 

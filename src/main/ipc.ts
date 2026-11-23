@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { dialog, ipcMain, shell, type BrowserWindow } from 'electron'
@@ -11,7 +11,7 @@ import type { DownloadQueue } from './queue'
 import type { Sniffer } from './sniffer/sniffer'
 import type { Store } from './store'
 import { assertHttpUrl, assertId, sanitizeRequest, sanitizeSettingsPatch } from './validate'
-import { literalTemplate, resolveTemplate } from './ytdlp/args'
+import { literalTemplate, pickFreeName, resolveTemplate } from './ytdlp/args'
 
 export type IpcDeps = {
   getWindow: () => BrowserWindow | null
@@ -24,7 +24,21 @@ export type IpcDeps = {
 }
 
 const BINARY_NAMES: readonly BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno']
-const MAX_BATCH = 500
+const MAX_BATCH = 5000 // büyük kanal/listede "tümünü seç" tek istekte kuyruğa girebilsin
+const EXT_TAIL = '.%(ext)s'
+
+/**
+ * Sniffer'dan gelen indirme adı: kullanıcının başlığı; klasörde ya da kuyrukta aynı ad varsa "(2)", "(3)"…
+ * (yt-dlp aynı adlı dosyayı "zaten indirilmiş" sayıp eski yolu başarıyla bildirirdi).
+ */
+function freeLiteralTemplate(title: string, outputDir: string, pendingStems: string[]): string {
+  mkdirSync(outputDir, { recursive: true })
+  const stem = literalTemplate(title).slice(0, -EXT_TAIL.length).replace(/%%/g, '%')
+  const taken = [...readdirSync(outputDir), ...pendingStems.map((s) => `${s}.pending`)]
+  const free = pickFreeName(stem, taken)
+  pendingStems.push(free)
+  return free.replace(/%/g, '%%') + EXT_TAIL
+}
 
 const SAMPLE_INFO = {
   id: 'abc123',
@@ -99,10 +113,14 @@ export function registerIpc(d: IpcDeps): void {
   // --- sniffer
   ipcMain.handle(CH.snifferOpen, (_e, url) => d.sniffer.open(assertHttpUrl(url)))
   ipcMain.handle(CH.snifferClose, () => d.sniffer.close())
-  ipcMain.handle(CH.snifferAnalyzeStream, (_e, id) => {
+  ipcMain.handle(CH.snifferAnalyzeStream, async (_e, id) => {
     const stream = d.sniffer.get(assertId(id))
     if (!stream) return { kind: 'error', code: 'unknown', message: 'Akış bulunamadı' }
-    return d.analyzer.analyze(stream.url, stream.headers)
+    const result = await d.analyzer.analyze(stream.url, stream.headers)
+    // Akışın kendi adı genelde "master"/"index"tir; sayfa başlığı varsa onu öner.
+    return result.kind === 'video' && stream.pageTitle
+      ? { ...result, title: stream.pageTitle }
+      : result
   })
   ipcMain.handle(CH.snifferUseForItem, (_e, itemId, streamId) => {
     const stream = d.sniffer.get(assertId(streamId))
@@ -121,6 +139,12 @@ export function registerIpc(d: IpcDeps): void {
       throw new Error('Geçersiz istek')
     }
     const settings = d.store.getSettings()
+    // Kuyruktaki sabit (literal) adlar: yeni sniffer adı bunlarla çakışmasın.
+    const pendingStems = d.queue
+      .list()
+      .map((i) => i.request.template)
+      .filter((t) => t.endsWith(EXT_TAIL) && !t.slice(0, -EXT_TAIL.length).includes('%('))
+      .map((t) => t.slice(0, -EXT_TAIL.length).replace(/%%/g, '%'))
     // Önce hepsini doğrula; biri geçersizse hiçbiri kuyruğa girmez.
     const prepared = raw.map((r) => {
       const req: DownloadRequest = sanitizeRequest(r)
@@ -141,7 +165,7 @@ export function registerIpc(d: IpcDeps): void {
       if (!req.template) {
         req.template =
           req.source.kind === 'sniffed'
-            ? literalTemplate(req.title)
+            ? freeLiteralTemplate(req.title, req.outputDir, pendingStems)
             : resolveTemplate(settings, req.source.playlistIndex !== undefined)
       }
       return { req, headers }
@@ -189,6 +213,7 @@ export function registerIpc(d: IpcDeps): void {
       const file = join(dir, 'info.json')
       writeFileSync(file, JSON.stringify(SAMPLE_INFO))
       const r = await d.runCollect(d.binaries.paths.ytdlp, [
+        '--ignore-config',
         '--load-info-json',
         file,
         '--windows-filenames',

@@ -25,6 +25,7 @@ type FakeRun = RunHandle & {
 
 let runs: FakeRun[]
 let builtWith: Array<Record<string, string> | undefined>
+let builtOpts: Array<{ noArchive?: boolean } | undefined>
 let store: Store
 let concurrency: number
 let n: number
@@ -57,8 +58,9 @@ const make = (): DownloadQueue =>
   new DownloadQueue({
     store,
     run: fakeRun,
-    buildArgs: (_req, headers) => {
+    buildArgs: (_req, headers, opts) => {
       builtWith.push(headers)
+      builtOpts.push(opts)
       return ['--fake']
     },
     concurrency: () => concurrency,
@@ -89,6 +91,7 @@ const flush = (): Promise<void> => new Promise((r) => setImmediate(r))
 beforeEach(() => {
   runs = []
   builtWith = []
+  builtOpts = []
   n = 0
   concurrency = 2
   store = new Store(':memory:', defaults)
@@ -166,6 +169,42 @@ test('remove kills a running item and forgets it', async () => {
   expect(runs[0].kill).toHaveBeenCalled()
   expect(q.list()).toHaveLength(0)
   expect(store.listQueue()).toHaveLength(0)
+})
+
+test('shutdown pauses running items and never starts queued ones', async () => {
+  const q = make()
+  for (let i = 0; i < 4; i++) q.add(req(i))
+  expect(runs).toHaveLength(2)
+  const p = q.shutdown()
+  runs[0].exit(1)
+  runs[1].exit(1)
+  await p
+  expect(runs).toHaveLength(2) // yeni yt-dlp başlamadı: uygulama kapandıktan sonra arkada kalırdı
+  expect(runs[0].kill).toHaveBeenCalled()
+  expect(runs[1].kill).toHaveBeenCalled()
+  const expected = ['paused', 'paused', 'queued', 'queued']
+  expect(q.list().map((i) => i.status)).toEqual(expected)
+  expect(store.listQueue().map((i) => i.status)).toEqual(expected)
+})
+
+test('exit code 101 (match filter rejected) fails the item with a clear message', async () => {
+  const q = make()
+  q.add(req(1))
+  runs[0].exit(101)
+  await flush()
+  expect(q.list()[0]).toMatchObject({ status: 'failed', error: { code: 'live' } })
+  expect(q.list()[0].error?.message).toMatch(/canlı|liste/i)
+})
+
+test('retry of a skipped item forces a download without the archive', async () => {
+  const q = make()
+  const it = q.add(req(1))
+  runs[0].exit(0)
+  await flush()
+  expect(q.list()[0].status).toBe('skipped')
+  q.retry(it.id)
+  expect(builtOpts.at(-1)).toEqual({ noArchive: true })
+  expect(builtOpts[0]?.noArchive).toBeFalsy()
 })
 
 test('retry requeues a failed item', async () => {

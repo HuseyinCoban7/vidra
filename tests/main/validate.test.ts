@@ -95,3 +95,16 @@ test('settings patch rejects invalid values', () => {
   expect(() => sanitizeSettingsPatch({ concurrency: 'many' })).toThrow()
   expect(() => sanitizeSettingsPatch(null)).toThrow()
 })
+
+test('accepts a playlist expectId and rejects ones that could break the match filter', () => {
+  const ok = {
+    ...valid,
+    source: { kind: 'url', url: 'https://x/pl', playlistIndex: 2, expectId: 'abc_1-x.Z' }
+  }
+  expect(sanitizeRequest(ok).source).toEqual(ok.source)
+  for (const bad of ['a" | x', '', 'x'.repeat(65), 'a b']) {
+    expect(() =>
+      sanitizeRequest({ ...valid, source: { kind: 'url', url: 'https://x', expectId: bad } })
+    ).toThrow()
+  }
+})

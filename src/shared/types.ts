@@ -31,6 +31,8 @@ export type MediaInfo = {
 }
 export type PlaylistEntry = {
   index: number
+  /** yt-dlp video kimliği: indirirken beklenen video ile gelen aynı mı diye doğrulanır. */
+  id: string | null
   url: string
   title: string
   durationSec: number | null
@@ -46,7 +48,7 @@ export type AnalyzeError = { kind: 'error'; code: ErrorCode; message: string }
 export type AnalyzeResult = MediaInfo | PlaylistInfo | AnalyzeError
 
 export type Source =
-  | { kind: 'url'; url: string; playlistIndex?: number }
+  | { kind: 'url'; url: string; playlistIndex?: number; expectId?: string }
   | { kind: 'sniffed'; streamId: string; url: string; pageUrl: string }
 export type DownloadRequest = {
   source: Source

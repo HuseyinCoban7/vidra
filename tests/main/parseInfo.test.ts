@@ -53,3 +53,59 @@ test('no usable formats maps to unsupported', () => {
     code: 'unsupported'
   })
 })
+
+test('playlist entries carry their video id; live and upcoming ones are dropped but numbering is kept', () => {
+  const r = parseInfoJson(
+    {
+      _type: 'playlist',
+      title: 'P',
+      entries: [
+        { id: 'a', url: 'https://x/a', title: 'A' },
+        { id: 'b', url: 'https://x/b', title: 'B', live_status: 'is_live' },
+        null,
+        { id: 'd', url: 'https://x/d', title: 'D', live_status: 'is_upcoming' },
+        { id: 'e', url: 'https://x/e', title: 'E', live_status: 'not_live' }
+      ]
+    },
+    'u'
+  ) as PlaylistInfo
+  expect(r.entries.map((e) => [e.index, e.id])).toEqual([
+    [1, 'a'],
+    [5, 'e']
+  ])
+})
+
+test('a channel root (a list of tab playlists) resolves to its Videos tab', () => {
+  const r = parseInfoJson(
+    {
+      _type: 'playlist',
+      title: 'C',
+      webpage_url: 'https://x.com/@c',
+      entries: [
+        {
+          _type: 'playlist',
+          title: 'C - Live',
+          webpage_url: 'https://x.com/@c/streams',
+          entries: [{ id: 'l1', url: 'https://x.com/l1', title: 'Live', live_status: 'is_live' }]
+        },
+        {
+          _type: 'playlist',
+          title: 'C - Videos',
+          webpage_url: 'https://x.com/@c/videos',
+          entries: [
+            { id: 'v1', url: 'https://x.com/v1', title: 'V1' },
+            { id: 'v2', url: 'https://x.com/v2', title: 'V2' }
+          ]
+        }
+      ]
+    },
+    'https://x.com/@c'
+  ) as PlaylistInfo
+  expect(r.kind).toBe('playlist')
+  expect(r.url).toBe('https://x.com/@c/videos')
+  expect(r.title).toBe('C - Videos')
+  expect(r.entries.map((e) => [e.index, e.id])).toEqual([
+    [1, 'v1'],
+    [2, 'v2']
+  ])
+})

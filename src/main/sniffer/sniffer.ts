@@ -5,7 +5,15 @@ import { fromElectronDetails, type ElectronBlocker } from '@ghostery/adblocker-e
 import type { SniffedStream } from '../../shared/types'
 import { classifyStream, contentLengthFrom } from './classify'
 
-type Captured = { stream: SniffedStream; headers: Record<string, string>; pageUrl: string }
+type Captured = {
+  stream: SniffedStream
+  headers: Record<string, string>
+  pageUrl: string
+  /** Sayfanın başlığı: akışın kendi adı ("master", "index") yerine dosya adına temel olur. */
+  pageTitle: string
+}
+
+const MAX_STREAMS = 200 // düşman bir sayfa listeyi ve renderer'a giden bildirimi şişirmesin
 
 const PARTITION = 'sniffer' // "persist:" öneki yok → bellekte, diske yazılmaz
 const KEPT_HEADERS = ['referer', 'origin', 'user-agent', 'cookie']
@@ -29,6 +37,7 @@ export class Sniffer extends EventEmitter {
   private readonly byUrl = new Map<string, Captured>()
   private readonly byId = new Map<string, Captured>()
   private readonly sentHeaders = new Map<number, Record<string, string>>()
+  private pageTitle = ''
 
   constructor(private readonly blocker: ElectronBlocker | null) {
     super()
@@ -37,6 +46,7 @@ export class Sniffer extends EventEmitter {
   open(pageUrl: string): void {
     this.close()
     this.pageUrl = pageUrl
+    this.pageTitle = ''
     this.byUrl.clear()
     this.byId.clear()
     this.sentHeaders.clear()
@@ -63,7 +73,13 @@ export class Sniffer extends EventEmitter {
     }
     win.webContents.on('will-navigate', httpOnly)
     win.webContents.on('will-redirect', httpOnly)
+    win.webContents.on('page-title-updated', (_e, title) => {
+      this.pageTitle = title
+      for (const c of this.byId.values()) if (c.pageUrl === pageUrl) c.pageTitle = title
+    })
     win.on('closed', () => {
+      // Eski pencerenin gecikmiş 'closed' olayı, aradan açılan yeni pencereyi (ve ortak oturumu) bozmasın.
+      if (this.win !== win) return
       this.win = null
       void ses.clearStorageData()
       void ses.clearCache()
@@ -86,9 +102,17 @@ export class Sniffer extends EventEmitter {
 
   get(
     streamId: string
-  ): { url: string; headers: Record<string, string>; pageUrl: string } | undefined {
+  ):
+    | { url: string; headers: Record<string, string>; pageUrl: string; pageTitle: string }
+    | undefined {
     const c = this.byId.get(streamId)
-    return c ? { url: c.stream.url, headers: { ...c.headers }, pageUrl: c.pageUrl } : undefined
+    if (!c) return undefined
+    return {
+      url: c.stream.url,
+      headers: { ...c.headers },
+      pageUrl: c.pageUrl,
+      pageTitle: c.pageTitle
+    }
   }
 
   private ensureSession(): Session {
@@ -132,7 +156,7 @@ export class Sniffer extends EventEmitter {
         headerValue(responseHeaders, 'content-type'),
         contentLengthFrom(responseHeaders)
       )
-      if (!kind || this.byUrl.has(details.url)) return
+      if (!kind || this.byUrl.has(details.url) || this.byId.size >= MAX_STREAMS) return
 
       const headers: Record<string, string> = {}
       for (const name of KEPT_HEADERS) {
@@ -151,7 +175,8 @@ export class Sniffer extends EventEmitter {
           sizeBytes: contentLengthFrom(responseHeaders)
         },
         headers,
-        pageUrl: this.pageUrl
+        pageUrl: this.pageUrl,
+        pageTitle: this.pageTitle
       }
       this.byUrl.set(details.url, captured)
       this.byId.set(captured.stream.id, captured)
