@@ -1,0 +1,59 @@
+# Vidra
+
+Yalnızca kişisel kullanım için, kendi Windows bilgisayarında çalışan video indirici. Bir bağlantı yapıştırırsınız, sitenin sunduğu görüntü/ses kalitelerini ve altyazıları görürsünüz, seçip indirirsiniz. Tek video ve oynatma listesi desteklenir.
+
+Tasarım: [docs/superpowers/specs/2026-11-23-video-downloader-design.md](docs/superpowers/specs/2026-11-23-video-downloader-design.md) · Uygulama planı: [docs/superpowers/plans/2026-11-23-vidra.md](docs/superpowers/plans/2026-11-23-vidra.md)
+
+## Ne yapar
+
+- Birçok siteyi `yt-dlp` ile çözer (sosyal medya, video siteleri, +18 siteler, DRM'siz film/dizi siteleri).
+- `yt-dlp` tanımayan sitelerde **Sayfada video ara** ile sayfanın yüklediği `.m3u8` / `.mpd` / video akışını yakalar. Hiçbir siteye özel kural içermez.
+- Altyazıyı videoya **gömülü iz** olarak ekler (MKV/MP4). Görüntü/ses yeniden kodlanmaz (`-c copy`), senkron kaymaz.
+- Kuyruk: eşzamanlı indirme sayısı, duraklat/devam, yarıda kalanı sürdürme, aynı videoyu tekrar indirmeme.
+- Sadece ses (MP3/M4A), dosya adı şablonu (ör. `Dizi - S01E03 - Bölüm Adı`).
+
+## Ne yapmaz
+
+- **DRM'li platformlar** (Netflix, Disney+, Prime Video, HBO Max/BluTV, Exxen, Gain, TOD…): DRM aşmak yasa dışıdır, desteklenmez.
+- **Giriş gerektiren içerik**: hesap girişi, çerez içe aktarma yok. Yalnızca herkese açık videolar. Giriş isteyen videoda arayüz bunu açıkça söyler.
+- Canlı yayın kaydı, video düzenleme, altyazıyı görüntüye yakma.
+
+Hangi siteden ne indirdiğiniz ve içeriğin telif durumu sizin sorumluluğunuzdadır.
+
+## Kurulum
+
+1. `dist\Vidra-Setup-<sürüm>.exe` dosyasını çalıştırın (yönetici izni gerekmez). Başlat menüsünde **Vidra** görünür; görev çubuğuna sabitleyebilirsiniz.
+2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir.
+3. İlk açılışta üç yardımcı program indirilir (aşağıda).
+
+## Yardımcı programlar ve güvenlik
+
+Vidra kurulum paketine hiçbir ikili dosya gömmez. İlk açılışta şunları resmi GitHub sürümlerinden indirir, **SHA-256 doğrulaması başarılı olmadan çalıştırmaz** (doğrulanamayan dosya silinir):
+
+| Program | Kaynak | Görev |
+|---|---|---|
+| `yt-dlp` | github.com/yt-dlp/yt-dlp | siteleri çözer, indirir |
+| `ffmpeg` / `ffprobe` | github.com/yt-dlp/FFmpeg-Builds | birleştirme, altyazı gömme |
+| `deno` | github.com/denoland/deno | YouTube için JavaScript motoru |
+
+Güncellemeler yalnızca siz onaylarsanız indirilir (sessiz güncelleme yok). Ayarlar → Yardımcı programlar bölümünden denetlenebilir.
+
+**Uygulamanın ağ bağlantıları:** yapıştırdığınız site (yt-dlp üzerinden) ve GitHub (sürüm denetimi/indirme). Telemetri, analitik, çökme raporu yoktur. "Sayfada video ara" penceresindeki sayfa kendi içeriğini (reklam ağları dahil) normal bir tarayıcı gibi yükler; bu pencere izole, kalıcı olmayan bir oturumda çalışır: çerez/önbellek diske yazılmaz, açılır pencere, dosya indirme ve tüm izinler (kamera, konum…) engellenir, Ghostery filtre listesiyle reklam/izleyici istekleri kesilir. Yakalanan istek başlıkları (`Cookie`, `Referer`) yalnızca bellekte tutulur.
+
+## Veri konumları
+
+- `%LOCALAPPDATA%\Vidra\bin\` yardımcı programlar · `vidra.db` ayarlar/kuyruk/geçmiş · `archive.txt` indirilenlerin kaydı
+- Varsayılan indirme klasörü: `%USERPROFILE%\Videos\Vidra`
+
+## Geliştirme
+
+```powershell
+npm install          # postinstall better-sqlite3'ü Electron için derler
+npm run dev          # geliştirme modunda çalıştır
+npm test             # Vitest (Electron'un Node'unda koşar)
+npm run typecheck
+npm run build:adblock  # Ghostery filtre listelerini yenile (resources/adblock.bin)
+npm run build:win    # dist\ altında NSIS kurulum paketi üretir
+```
+
+Mimari: Electron ana süreci (`src/main`) alt süreç olarak `yt-dlp`/`ffmpeg` çalıştırır; React arayüzü (`src/renderer`) yalnızca `src/preload` üzerinden açılan dar, tipli `window.vidra` API'sini görür (`contextIsolation`, `sandbox`, sıkı CSP).
