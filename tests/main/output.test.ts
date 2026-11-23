@@ -1,0 +1,54 @@
+import { classifyError, parseOutputLine } from '../../src/main/ytdlp/output'
+
+test('progress from bytes', () => {
+  const r = parseOutputLine(
+    'VIDRA_PROGRESS {"status":"downloading","downloaded_bytes":50,"total_bytes":200,"speed":10,"eta":15}'
+  )
+  expect(r).toEqual({
+    type: 'progress',
+    progress: {
+      percent: 25,
+      downloadedBytes: 50,
+      totalBytes: 200,
+      speed: 10,
+      eta: 15,
+      status: 'downloading'
+    }
+  })
+})
+
+test('progress from fragments when size unknown', () => {
+  const r = parseOutputLine(
+    'VIDRA_PROGRESS {"status":"downloading","downloaded_bytes":5,"fragment_index":3,"fragment_count":12}'
+  )
+  expect(r).toMatchObject({ progress: { percent: 25 } })
+})
+
+test('final file path', () => {
+  expect(parseOutputLine('VIDRA_FILE D:\\V\\a b.mkv')).toEqual({
+    type: 'file',
+    path: 'D:\\V\\a b.mkv'
+  })
+  expect(parseOutputLine('[youtube] abc: Downloading webpage')).toBeNull()
+})
+
+test('malformed progress json is ignored', () => {
+  expect(parseOutputLine('VIDRA_PROGRESS {oops')).toBeNull()
+})
+
+test.each([
+  ['ERROR: [generic] Unsupported URL: https://x', 'unsupported'],
+  ['ERROR: [youtube] x: Sign in to confirm your age. Use --cookies-from-browser', 'login-required'],
+  ['ERROR: [x] This video is DRM protected', 'drm'],
+  [
+    'ERROR: Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>',
+    'network'
+  ],
+  ['ERROR: something odd', 'unknown']
+])('classifies %s', (stderr, code) => {
+  expect(classifyError(stderr).code).toBe(code)
+})
+
+test('message is last ERROR line without prefix', () => {
+  expect(classifyError('WARNING: a\nERROR: first\nERROR: second\n').message).toBe('second')
+})
