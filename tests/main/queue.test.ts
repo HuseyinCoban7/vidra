@@ -99,7 +99,7 @@ test('never exceeds concurrency', async () => {
   const q = make()
   for (let i = 0; i < 5; i++) q.add(req(i))
   expect(runs).toHaveLength(2)
-  runs[0].emit('VIDRA_FILE D:\\a.mkv')
+  runs[0].emit('VIDRA_FILE "D:\\\\a.mkv"')
   runs[0].exit(0)
   await flush()
   expect(runs).toHaveLength(3)
@@ -109,7 +109,7 @@ test('never exceeds concurrency', async () => {
 test('success records history', async () => {
   const q = make()
   const it = q.add(req(1))
-  runs[0].emit('VIDRA_FILE D:\\a.mkv')
+  runs[0].emit('VIDRA_FILE "D:\\\\a.mkv"')
   runs[0].exit(0)
   await flush()
   expect(q.list().find((i) => i.id === it.id)).toMatchObject({

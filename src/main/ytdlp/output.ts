@@ -7,7 +7,12 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 
 export function parseOutputLine(line: string): OutputEvent | null {
   if (line.startsWith(FILE_PREFIX)) {
-    return { type: 'file', path: line.slice(FILE_PREFIX.length).replace(/\r$/, '') }
+    try {
+      const path: unknown = JSON.parse(line.slice(FILE_PREFIX.length))
+      return typeof path === 'string' && path !== '' ? { type: 'file', path } : null
+    } catch {
+      return null
+    }
   }
   if (!line.startsWith(PROGRESS_PREFIX)) return null
 

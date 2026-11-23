@@ -24,12 +24,21 @@ test('progress from fragments when size unknown', () => {
   expect(r).toMatchObject({ progress: { percent: 25 } })
 })
 
-test('final file path', () => {
-  expect(parseOutputLine('VIDRA_FILE D:\\V\\a b.mkv')).toEqual({
+test('final file path is a JSON string (yt-dlp stdout is not UTF-8 on Windows)', () => {
+  expect(parseOutputLine('VIDRA_FILE "D:\\\\V\\\\a b.mkv"')).toEqual({
     type: 'file',
     path: 'D:\\V\\a b.mkv'
   })
+  expect(parseOutputLine('VIDRA_FILE "D:\\\\V\\\\B\\u00f6l\\u00fcm \\u015eeker.mkv"')).toEqual({
+    type: 'file',
+    path: 'D:\\V\\Bölüm Şeker.mkv'
+  })
   expect(parseOutputLine('[youtube] abc: Downloading webpage')).toBeNull()
+})
+
+test('malformed or non-string file path is ignored', () => {
+  expect(parseOutputLine('VIDRA_FILE D:\\V\\raw.mkv')).toBeNull()
+  expect(parseOutputLine('VIDRA_FILE 42')).toBeNull()
 })
 
 test('malformed progress json is ignored', () => {

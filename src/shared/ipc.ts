@@ -1,0 +1,81 @@
+import type {
+  AnalyzeResult,
+  BinaryName,
+  BinaryStatus,
+  DownloadRequest,
+  HistoryEntry,
+  QueueItem,
+  Settings,
+  SniffedStream
+} from './types'
+
+export type Unsubscribe = () => void
+
+/** Renderer'ın `window.vidra` üzerinden gördüğü tek yüzey. */
+export interface VidraApi {
+  binaries: {
+    status(): Promise<BinaryStatus[]>
+    install(name: BinaryName): Promise<void>
+    checkUpdates(): Promise<BinaryStatus[]>
+    onInstallProgress(
+      cb: (p: { name: BinaryName; received: number; total: number | null }) => void
+    ): Unsubscribe
+    onUpdatesAvailable(cb: (s: BinaryStatus[]) => void): Unsubscribe
+  }
+  analyze(url: string): Promise<AnalyzeResult>
+  sniffer: {
+    open(pageUrl: string): Promise<void>
+    close(): Promise<void>
+    onStreams(cb: (s: SniffedStream[]) => void): Unsubscribe
+    analyzeStream(streamId: string): Promise<AnalyzeResult>
+    useForItem(itemId: string, streamId: string): Promise<void>
+  }
+  queue: {
+    list(): Promise<QueueItem[]>
+    add(reqs: DownloadRequest[]): Promise<void>
+    pause(id: string): Promise<void>
+    resume(id: string): Promise<void>
+    retry(id: string): Promise<void>
+    remove(id: string): Promise<void>
+    recapture(id: string): Promise<void>
+    onChanged(cb: (items: QueueItem[]) => void): Unsubscribe
+  }
+  history: {
+    list(): Promise<HistoryEntry[]>
+    showInFolder(filePath: string): Promise<void>
+  }
+  settings: {
+    get(): Promise<Settings>
+    set(patch: Partial<Settings>): Promise<Settings>
+    chooseDir(): Promise<string | null>
+    previewTemplate(template: string): Promise<string>
+  }
+}
+
+export const CH = {
+  binariesStatus: 'binaries:status',
+  binariesInstall: 'binaries:install',
+  binariesCheckUpdates: 'binaries:checkUpdates',
+  binariesInstallProgress: 'binaries:installProgress',
+  binariesUpdatesAvailable: 'binaries:updatesAvailable',
+  analyze: 'analyze',
+  snifferOpen: 'sniffer:open',
+  snifferClose: 'sniffer:close',
+  snifferStreams: 'sniffer:streams',
+  snifferAnalyzeStream: 'sniffer:analyzeStream',
+  snifferUseForItem: 'sniffer:useForItem',
+  queueList: 'queue:list',
+  queueAdd: 'queue:add',
+  queuePause: 'queue:pause',
+  queueResume: 'queue:resume',
+  queueRetry: 'queue:retry',
+  queueRemove: 'queue:remove',
+  queueRecapture: 'queue:recapture',
+  queueChanged: 'queue:changed',
+  historyList: 'history:list',
+  historyShowInFolder: 'history:showInFolder',
+  settingsGet: 'settings:get',
+  settingsSet: 'settings:set',
+  settingsChooseDir: 'settings:chooseDir',
+  settingsPreviewTemplate: 'settings:previewTemplate'
+} as const

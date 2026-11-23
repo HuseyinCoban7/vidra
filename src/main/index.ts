@@ -1,11 +1,23 @@
+import { existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
-import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import type { Settings } from '../shared/types'
+import { Analyzer } from './analyzer'
+import { BinaryManager } from './binaries/manager'
+import { notifyOutdated, registerIpc, type IpcDeps } from './ipc'
+import { getAppPaths } from './paths'
+import { runCollect, runProcess } from './process'
+import { DownloadQueue } from './queue'
+import { loadBlocker } from './sniffer/adblock'
+import { Sniffer } from './sniffer/sniffer'
+import { Store } from './store'
+import { buildDownloadArgs } from './ytdlp/args'
 
 let mainWindow: BrowserWindow | null = null
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1100,
     height: 760,
@@ -38,6 +50,88 @@ function createWindow(): void {
   } else {
     win.loadFile(join(__dirname, '../renderer/index.html'))
   }
+  return win
+}
+
+async function start(): Promise<void> {
+  electronApp.setAppUserModelId('local.vidra.app')
+  app.on('browser-window-created', (_, window) => {
+    optimizer.watchWindowShortcuts(window)
+  })
+
+  const paths = getAppPaths(
+    process.env['LOCALAPPDATA'] ?? join(app.getPath('home'), 'AppData', 'Local')
+  )
+  mkdirSync(paths.root, { recursive: true })
+
+  const defaults: Settings = {
+    outputDir: join(app.getPath('videos'), 'Vidra'),
+    container: 'mkv',
+    audioFormat: 'mp3',
+    concurrency: 2,
+    templatePreset: 'default',
+    customTemplate: '',
+    subtitleLangs: ['tr', 'en'],
+    autoSubs: false
+  }
+  const store = new Store(paths.db, defaults)
+  const binaries = new BinaryManager(paths.bin)
+  const analyzer = new Analyzer({ ytdlp: binaries.paths.ytdlp, denoPath: binaries.paths.deno })
+  const queue = new DownloadQueue({
+    store,
+    run: (args) => runProcess(binaries.paths.ytdlp, args),
+    buildArgs: (req, headers) =>
+      buildDownloadArgs(req, {
+        ffmpegDir: binaries.paths.ffmpegDir,
+        denoPath: binaries.paths.deno,
+        archivePath: paths.archive,
+        headers
+      }),
+    // yt-dlp henüz kurulmadıysa kuyruk bekler, hatalı "başarısız" kayıtları oluşturmaz.
+    concurrency: () => (existsSync(binaries.paths.ytdlp) ? store.getSettings().concurrency : 0)
+  })
+  queue.restore()
+
+  const blocker = await loadBlocker(join(app.getAppPath(), 'resources', 'adblock.bin'))
+  const sniffer = new Sniffer(blocker)
+
+  const deps: IpcDeps = {
+    getWindow: () => mainWindow,
+    store,
+    queue,
+    analyzer,
+    binaries,
+    sniffer,
+    runCollect
+  }
+  registerIpc(deps)
+
+  const win = createWindow()
+  win.on('closed', () => sniffer.close())
+  win.webContents.once('did-finish-load', () => {
+    setTimeout(() => {
+      notifyOutdated(deps).catch((err) =>
+        console.warn('[binaries] güncelleme denetimi başarısız:', err)
+      )
+    }, 1500)
+  })
+
+  // Çıkarken çalışan indirmeleri duraklat: yt-dlp/ffmpeg alt süreçleri arkada kalmasın.
+  let quitting = false
+  app.on('before-quit', (e) => {
+    if (quitting) return
+    const running = queue.list().filter((i) => i.status === 'running')
+    if (running.length === 0) {
+      store.close()
+      return
+    }
+    e.preventDefault()
+    quitting = true
+    void Promise.all(running.map((i) => queue.pause(i.id))).finally(() => {
+      store.close()
+      app.quit()
+    })
+  })
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -49,13 +143,7 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus()
   })
 
-  app.whenReady().then(() => {
-    electronApp.setAppUserModelId('local.vidra.app')
-    app.on('browser-window-created', (_, window) => {
-      optimizer.watchWindowShortcuts(window)
-    })
-    createWindow()
-  })
+  app.whenReady().then(start)
 
   app.on('window-all-closed', () => {
     app.quit()

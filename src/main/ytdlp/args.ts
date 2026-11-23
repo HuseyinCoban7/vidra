@@ -57,7 +57,9 @@ export function buildDownloadArgs(
     '--progress-template',
     `download:${PROGRESS_PREFIX}%(progress)j`,
     '--print',
-    `after_move:${FILE_PREFIX}%(filepath)s`,
+    // %(…)j: JSON (ASCII-kaçışlı). yt-dlp.exe PYTHONUTF8'i yok sayıp stdout'a cp1254 yazar;
+    // ham yol Türkçe karakterlerde bozulur.
+    `after_move:${FILE_PREFIX}%(filepath)j`,
     '--ffmpeg-location',
     ctx.ffmpegDir,
     '--js-runtimes',

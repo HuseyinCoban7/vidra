@@ -1,0 +1,232 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { dialog, ipcMain, shell, type BrowserWindow } from 'electron'
+import { CH } from '../shared/ipc'
+import type { BinaryName, BinaryStatus, DownloadRequest } from '../shared/types'
+import type { Analyzer } from './analyzer'
+import { ChecksumError, type BinaryManager } from './binaries/manager'
+import type { runCollect } from './process'
+import type { DownloadQueue } from './queue'
+import type { Sniffer } from './sniffer/sniffer'
+import type { Store } from './store'
+import { assertHttpUrl, assertId, sanitizeRequest, sanitizeSettingsPatch } from './validate'
+import { resolveTemplate } from './ytdlp/args'
+
+export type IpcDeps = {
+  getWindow: () => BrowserWindow | null
+  store: Store
+  queue: DownloadQueue
+  analyzer: Analyzer
+  binaries: BinaryManager
+  sniffer: Sniffer
+  runCollect: typeof runCollect
+}
+
+const BINARY_NAMES: readonly BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno']
+const MAX_BATCH = 500
+
+const SAMPLE_INFO = {
+  id: 'abc123',
+  title: 'Bölüm Adı',
+  ext: 'mkv',
+  url: 'https://example.com/video.mkv',
+  webpage_url: 'https://example.com/watch',
+  extractor: 'generic',
+  extractor_key: 'Generic',
+  playlist: 'Dizi Adı',
+  playlist_title: 'Dizi Adı',
+  playlist_index: 3,
+  series: 'Dizi Adı',
+  season_number: 1,
+  episode_number: 3,
+  episode: 'Bölüm',
+  formats: [{ format_id: '0', url: 'https://example.com/video.mkv', ext: 'mkv' }]
+}
+
+/** Son değeri ms aralıkla ileten sıkıştırıcı (kuyruk ve indirme ilerlemesi için). */
+function throttle<T>(ms: number, fn: (v: T) => void): (v: T) => void {
+  let timer: NodeJS.Timeout | null = null
+  let latest: T
+  return (v) => {
+    latest = v
+    if (timer) return
+    timer = setTimeout(() => {
+      timer = null
+      fn(latest)
+    }, ms)
+  }
+}
+
+function binaryName(v: unknown): BinaryName {
+  if (typeof v === 'string' && (BINARY_NAMES as readonly string[]).includes(v)) {
+    return v as BinaryName
+  }
+  throw new Error('Geçersiz bileşen')
+}
+
+export function registerIpc(d: IpcDeps): void {
+  const send = (channel: string, payload: unknown): void => {
+    const win = d.getWindow()
+    if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+  }
+
+  d.queue.on(
+    'changed',
+    throttle(250, (items) => send(CH.queueChanged, items))
+  )
+  d.sniffer.on('streams', (streams) => send(CH.snifferStreams, streams))
+
+  // --- binaries
+  ipcMain.handle(CH.binariesStatus, () => d.binaries.status())
+  ipcMain.handle(CH.binariesCheckUpdates, () => d.binaries.checkUpdates())
+  ipcMain.handle(CH.binariesInstall, async (_e, raw) => {
+    const name = binaryName(raw)
+    const progress = throttle(100, (p: { received: number; total: number | null }) =>
+      send(CH.binariesInstallProgress, { name, ...p })
+    )
+    try {
+      await d.binaries.install(name, (received, total) => progress({ received, total }))
+    } catch (err) {
+      // Renderer'a yalnız "checksum" işareti gider: arayüz kendi Türkçe mesajını gösterir.
+      throw new Error(err instanceof ChecksumError ? 'checksum' : String(err))
+    }
+  })
+
+  // --- analyze
+  ipcMain.handle(CH.analyze, (_e, url) => d.analyzer.analyze(assertHttpUrl(url)))
+
+  // --- sniffer
+  ipcMain.handle(CH.snifferOpen, (_e, url) => d.sniffer.open(assertHttpUrl(url)))
+  ipcMain.handle(CH.snifferClose, () => d.sniffer.close())
+  ipcMain.handle(CH.snifferAnalyzeStream, (_e, id) => {
+    const stream = d.sniffer.get(assertId(id))
+    if (!stream) return { kind: 'error', code: 'unknown', message: 'Akış bulunamadı' }
+    return d.analyzer.analyze(stream.url, stream.headers)
+  })
+  ipcMain.handle(CH.snifferUseForItem, (_e, itemId, streamId) => {
+    const stream = d.sniffer.get(assertId(streamId))
+    if (!stream) throw new Error('Akış bulunamadı')
+    d.queue.replaceSource(
+      assertId(itemId),
+      { kind: 'sniffed', streamId: assertId(streamId), url: stream.url, pageUrl: stream.pageUrl },
+      stream.headers
+    )
+  })
+
+  // --- queue
+  ipcMain.handle(CH.queueList, () => d.queue.list())
+  ipcMain.handle(CH.queueAdd, (_e, raw) => {
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_BATCH) {
+      throw new Error('Geçersiz istek')
+    }
+    const settings = d.store.getSettings()
+    // Önce hepsini doğrula; biri geçersizse hiçbiri kuyruğa girmez.
+    const prepared = raw.map((r) => {
+      const req: DownloadRequest = sanitizeRequest(r)
+      let headers: Record<string, string> | undefined
+      if (req.source.kind === 'sniffed') {
+        // Adres ve başlıklar renderer'dan değil, sniffer'ın kendi kaydından alınır.
+        const stream = d.sniffer.get(req.source.streamId)
+        if (!stream) throw new Error('Akış bulunamadı, sayfayı yeniden açın')
+        req.source = {
+          kind: 'sniffed',
+          streamId: req.source.streamId,
+          url: stream.url,
+          pageUrl: stream.pageUrl
+        }
+        headers = stream.headers
+      }
+      if (!req.outputDir) req.outputDir = settings.outputDir
+      if (!req.template) {
+        req.template = resolveTemplate(
+          settings,
+          req.source.kind === 'url' && req.source.playlistIndex !== undefined
+        )
+      }
+      return { req, headers }
+    })
+    for (const { req, headers } of prepared) {
+      mkdirSync(req.outputDir, { recursive: true })
+      d.queue.add(req, headers)
+    }
+  })
+  ipcMain.handle(CH.queuePause, (_e, id) => d.queue.pause(assertId(id)))
+  ipcMain.handle(CH.queueResume, (_e, id) => d.queue.resume(assertId(id)))
+  ipcMain.handle(CH.queueRetry, (_e, id) => d.queue.retry(assertId(id)))
+  ipcMain.handle(CH.queueRemove, (_e, id) => d.queue.remove(assertId(id)))
+  ipcMain.handle(CH.queueRecapture, (_e, id) => {
+    const item = d.queue.list().find((i) => i.id === assertId(id))
+    if (item?.request.source.kind === 'sniffed') d.sniffer.open(item.request.source.pageUrl)
+  })
+
+  // --- history
+  ipcMain.handle(CH.historyList, () => d.store.listHistory())
+  ipcMain.handle(CH.historyShowInFolder, (_e, filePath) => {
+    // Yalnız uygulamanın kendi kayıtlarındaki dosyalar gösterilebilir.
+    const known =
+      d.store.listHistory().some((h) => h.filePath === filePath) ||
+      d.queue.list().some((i) => i.filePath === filePath)
+    if (typeof filePath === 'string' && known) shell.showItemInFolder(filePath)
+  })
+
+  // --- settings
+  ipcMain.handle(CH.settingsGet, () => d.store.getSettings())
+  ipcMain.handle(CH.settingsSet, (_e, patch) => d.store.setSettings(sanitizeSettingsPatch(patch)))
+  ipcMain.handle(CH.settingsChooseDir, async () => {
+    const options = { properties: ['openDirectory', 'createDirectory'] } as const
+    const win = d.getWindow()
+    const result = win
+      ? await dialog.showOpenDialog(win, { ...options, properties: [...options.properties] })
+      : await dialog.showOpenDialog({ ...options, properties: [...options.properties] })
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
+  })
+  ipcMain.handle(CH.settingsPreviewTemplate, async (_e, template) => {
+    if (typeof template !== 'string' || template === '' || template.length > 500) return ''
+    if (template.startsWith('-') || template.includes('\0')) return ''
+    const dir = mkdtempSync(join(tmpdir(), 'vidra-tpl-'))
+    try {
+      const file = join(dir, 'info.json')
+      writeFileSync(file, JSON.stringify(SAMPLE_INFO))
+      const r = await d.runCollect(d.binaries.paths.ytdlp, [
+        '--load-info-json',
+        file,
+        '--windows-filenames',
+        '--trim-filenames',
+        '180',
+        '-o',
+        template,
+        '--print',
+        '%(filename)j' // JSON: yt-dlp.exe stdout'u UTF-8 değil (bkz. args.ts)
+      ])
+      if (r.code !== 0) return ''
+      try {
+        const name: unknown = JSON.parse(r.stdout.trim().split(/\r?\n/)[0] ?? '')
+        return typeof name === 'string' ? name : ''
+      } catch {
+        return ''
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+}
+
+/**
+ * Kurulu yt-dlp/deno için daha yeni sürüm varsa renderer'a haber verir.
+ * ffmpeg bilerek hariç: yt-dlp'nin FFmpeg-Builds sürümü her gün yeniden yayımlanır, her gün uyarı çıkardı.
+ */
+export async function notifyOutdated(d: IpcDeps): Promise<void> {
+  const statuses = await d.binaries.checkUpdates()
+  const outdated: BinaryStatus[] = statuses.filter(
+    (s) =>
+      s.name !== 'ffmpeg' &&
+      s.installed &&
+      s.version !== null &&
+      s.latest !== null &&
+      s.version !== s.latest
+  )
+  if (outdated.length === 0) return
+  const win = d.getWindow()
+  if (win && !win.isDestroyed()) win.webContents.send(CH.binariesUpdatesAvailable, outdated)
+}

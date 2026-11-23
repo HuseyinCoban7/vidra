@@ -70,6 +70,11 @@ test('audio-only mode', () => {
   expect(a).not.toContain('--merge-output-format')
 })
 
+test('final path is printed JSON-escaped because yt-dlp.exe ignores PYTHONUTF8', () => {
+  const a = buildDownloadArgs(base, ctx)
+  expect(after(a, '--print')).toBe('after_move:VIDRA_FILE %(filepath)j')
+})
+
 test('always passes windows-safe filename flags', () => {
   const a = buildDownloadArgs(base, ctx)
   expect(a).toContain('--windows-filenames')
