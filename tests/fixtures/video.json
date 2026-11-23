@@ -1,0 +1,20 @@
+{
+  "id": "abc123",
+  "title": "Test Video",
+  "duration": 2530,
+  "thumbnail": "https://i.example.com/x.jpg",
+  "extractor": "youtube",
+  "webpage_url": "https://example.com/v",
+  "formats": [
+    { "format_id": "sb0", "ext": "mhtml", "vcodec": "none", "acodec": "none", "format_note": "storyboard" },
+    { "format_id": "137", "ext": "mp4", "vcodec": "avc1.640028", "acodec": "none", "height": 1080, "fps": 30, "filesize": 900000000, "tbr": 4000 },
+    { "format_id": "401", "ext": "webm", "vcodec": "vp09.00", "acodec": "none", "height": 2160, "fps": 60, "filesize_approx": 3100000000, "tbr": 12000 },
+    { "format_id": "139", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.5", "abr": 128, "language": "en", "filesize": 10000000 },
+    { "format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "abr": 160, "language": "tr", "filesize": 12000000 }
+  ],
+  "subtitles": { "tr": [{ "ext": "vtt", "name": "Türkçe" }] },
+  "automatic_captions": {
+    "en": [{ "ext": "vtt", "name": "English (auto)" }],
+    "live_chat": [{ "ext": "json", "name": "Live chat" }]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "_type": "playlist",
+  "title": "Dizi",
+  "webpage_url": "https://example.com/pl",
+  "entries": [
+    { "url": "https://example.com/1", "title": "Bölüm 1", "duration": 100 },
+    { "webpage_url": "https://example.com/2", "title": "Bölüm 2" },
+    { "url": "https://example.com/3" }
+  ]
+}

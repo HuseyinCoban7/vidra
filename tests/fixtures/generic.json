@@ -1,0 +1,7 @@
+{
+  "id": "g1",
+  "title": "Generic",
+  "extractor": "generic",
+  "webpage_url": "https://example.com/g",
+  "formats": [{ "format_id": "0", "ext": "mp4", "url": "https://cdn.example.com/v.mp4" }]
+}
