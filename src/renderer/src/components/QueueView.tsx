@@ -62,6 +62,7 @@ export function QueueView({ items, onRecapture }: Props): React.JSX.Element {
             </div>
             <div className="row" style={{ minWidth: 0 }}>
               <span className="qtitle grow">{item.request.title}</span>
+              {item.request.private && <span className="pill private">{tr.privacy.badge}</span>}
               <span className={`pill ${item.status}`}>{tr.queue.status[item.status]}</span>
             </div>
             <div className="qactions">

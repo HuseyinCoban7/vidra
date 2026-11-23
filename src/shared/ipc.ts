@@ -40,6 +40,11 @@ export interface VidraApi {
     onNavigate(cb: (tab: 'queue') => void): Unsubscribe
     /** Pencere odaklanınca panoda bir video bağlantısı varsa önerilir. */
     onClipboardUrl(cb: (url: string) => void): Unsubscribe
+    /** Gizli mod: açıkken kuyruk/geçmiş/arşiv/önbelleğe kayıt yazılmaz. */
+    getPrivate(): Promise<boolean>
+    setPrivate(on: boolean): Promise<void>
+    /** Gizli öğeleri durdurur ve siler, normal moda döner. */
+    endPrivate(): Promise<void>
   }
   queue: {
     list(): Promise<QueueItem[]>
@@ -78,6 +83,9 @@ export const CH = {
   snifferAnalyzeStream: 'sniffer:analyzeStream',
   snifferUseForItem: 'sniffer:useForItem',
   snifferSetBounds: 'sniffer:setBounds',
+  appGetPrivate: 'app:getPrivate',
+  appSetPrivate: 'app:setPrivate',
+  appEndPrivate: 'app:endPrivate',
   appNavigate: 'app:navigate',
   appClipboardUrl: 'app:clipboardUrl',
   queueList: 'queue:list',

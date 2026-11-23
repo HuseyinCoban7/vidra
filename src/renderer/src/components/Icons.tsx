@@ -108,6 +108,17 @@ export const IconAlert = (p: IconProps): React.JSX.Element =>
   )
 export const IconBolt = (p: IconProps): React.JSX.Element =>
   base(<path d="M13 2 4 14h7l-1 8 9-12h-7z" />, p)
+export const IconIncognito = (p: IconProps): React.JSX.Element =>
+  base(
+    <>
+      <path d="M3 11h18" />
+      <path d="M5 11l2-6h10l2 6" />
+      <circle cx="7.5" cy="16" r="3" />
+      <circle cx="16.5" cy="16" r="3" />
+      <path d="M10.5 16h3" />
+    </>,
+    p
+  )
 export const IconMusic = (p: IconProps): React.JSX.Element =>
   base(
     <>

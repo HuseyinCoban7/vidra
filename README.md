@@ -66,3 +66,9 @@ Mimari: Electron ana süreci (`src/main`) alt süreç olarak `yt-dlp`/`ffmpeg` �
 ## Arka planda indirme
 
 İndirme sürerken pencere kapatılırsa Vidra görev çubuğu tepsisinde çalışmaya devam eder; biten ya da başarısız olan indirmeler Windows bildirimiyle haber verilir. Tepsi simgesinden pencere açılır ya da "Çık" ile kapatılır (çıkarken indirmeler duraklatılır, yeniden açınca kaldığı yerden sürer). Ayarlar → İndirme'den kapatılabilir. Ağ koparsa indirme 5, 15 ve 45 sn sonra kendiliğinden yeniden denenir.
+
+## Gizli mod
+
+Kenar çubuğundaki **Gizli mod** anahtarı açıkken Vidra kendi kaydını tutmaz: indirmeler geçmişe, kuyruk veritabanına ve `archive.txt`'ye yazılmaz, yt-dlp önbelleği kullanılmaz (`--no-cache-dir`), küçük resimler yüklenmez, bildirimler başlıksız gelir, pano önerisi kapanır. Dosyalar ayrı bir klasöre iner (Ayarlar → İndirme → Gizli indirme klasörü). **Gizli oturumu bitir** süren gizli indirmeleri durdurup bellekten siler ve normal moda döner. Uygulama her açılışta normal modda başlar.
+
+Sınır: indirilen dosyanın kendisi diskte durur; Windows'un kendi izleri (Gezgin küçük resim önbelleği, oynatıcı geçmişi) uygulamanın kontrolünde değildir.

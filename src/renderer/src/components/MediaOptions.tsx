@@ -22,6 +22,7 @@ type Props = {
   info: MediaInfo
   source: Source
   settings: Settings
+  privateMode: boolean
   onQueue: (req: DownloadRequest) => Promise<void>
 }
 
@@ -38,7 +39,13 @@ function frameText(f: VideoFormat, markAudio: boolean): { res: string; sub: stri
   return { res, sub: parts.join(' · ') }
 }
 
-export function MediaOptions({ info, source, settings, onQueue }: Props): React.JSX.Element {
+export function MediaOptions({
+  info,
+  source,
+  settings,
+  privateMode,
+  onQueue
+}: Props): React.JSX.Element {
   // Aynı görünen tekrarlar elenir (ör. YouTube aynı 240p H264 için birçok akış listeler).
   const videoFormats = useMemo(() => dedupeVideo(info.videoFormats), [info])
   const audioFormats = useMemo(() => dedupeAudio(info.audioFormats), [info])
@@ -109,7 +116,7 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
   return (
     <div className="stack">
       <section className="panel media">
-        {info.thumbnail ? (
+        {info.thumbnail && !privateMode ? (
           <img src={info.thumbnail} alt="" referrerPolicy="no-referrer" />
         ) : (
           <div className="noimg" />

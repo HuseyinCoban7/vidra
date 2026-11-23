@@ -9,8 +9,12 @@ export class Analyzer {
     private readonly deps: { ytdlp: string; denoPath: string; collect?: typeof runCollect }
   ) {}
 
-  async analyze(url: string, headers?: Record<string, string>): Promise<AnalyzeResult> {
-    const args = buildAnalyzeArgs(url, { headers, denoPath: this.deps.denoPath })
+  async analyze(
+    url: string,
+    headers?: Record<string, string>,
+    privateMode = false
+  ): Promise<AnalyzeResult> {
+    const args = buildAnalyzeArgs(url, { headers, denoPath: this.deps.denoPath, privateMode })
     // Büyük kanal listeleri birkaç dakika sürebilir; 3 dakikadan uzunsa takılmış sayılır.
     const r = await (this.deps.collect ?? runCollect)(this.deps.ytdlp, args, {
       timeoutMs: 180_000

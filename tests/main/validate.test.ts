@@ -125,3 +125,13 @@ test('settings patch accepts background and clipboard switches', () => {
   })
   expect(() => sanitizeSettingsPatch({ clipboardSuggest: 1 })).toThrow()
 })
+
+test('private flag on requests and the private folder setting are validated', () => {
+  expect(sanitizeRequest({ ...valid, private: true }).private).toBe(true)
+  expect(sanitizeRequest(valid).private).toBeUndefined()
+  expect(() => sanitizeRequest({ ...valid, private: 'yes' })).toThrow()
+  expect(sanitizeSettingsPatch({ privateOutputDir: 'D:\\Gizli' })).toEqual({
+    privateOutputDir: 'D:\\Gizli'
+  })
+  expect(() => sanitizeSettingsPatch({ privateOutputDir: 'rel' })).toThrow()
+})

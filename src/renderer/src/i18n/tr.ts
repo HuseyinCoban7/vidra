@@ -133,6 +133,8 @@ export const tr = {
     background: 'Kapatınca arka planda indirmeye devam et',
     backgroundHint:
       'İndirme sürerken çarpıya basılırsa Vidra tepside çalışır; bitince bildirim gelir.',
+    privateOutputDir: 'Gizli indirme klasörü',
+    privateOutputDirHint: 'Gizli moddayken indirilen dosyalar buraya iner.',
     clipboardSuggest: 'Panodaki bağlantıyı öner',
     clipboardHint: 'Vidra’ya geçtiğinde panoda bir video bağlantısı varsa analiz etmeyi önerir.',
     speedBoost: 'Çok bağlantılı indirme (aria2c)',
@@ -155,5 +157,14 @@ export const tr = {
     upToDate: 'Güncel'
   },
   update: { available: 'Yeni sürüm hazır', update: 'Güncelle', dismiss: 'Kapat' },
+  privacy: {
+    label: 'Gizli mod',
+    banner:
+      'Gizli mod açık: bu oturumda indirilenler geçmişe, kuyruk kaydına ve indirme kaydına yazılmaz; küçük resimler yüklenmez.',
+    folder: 'Dosyalar',
+    end: 'Gizli oturumu bitir',
+    endConfirm: 'Süren gizli indirmeler durdurulup kuyruktan silinecek. Devam edilsin mi?',
+    badge: 'Gizli'
+  },
   clipboard: { title: 'Panoda bir video bağlantısı var', dismiss: 'Yoksay' }
 }

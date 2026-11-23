@@ -58,11 +58,12 @@ function headerArgs(headers?: Headers): string[] {
 
 export function buildAnalyzeArgs(
   url: string,
-  o: { headers?: Headers; denoPath: string }
+  o: { headers?: Headers; denoPath: string; privateMode?: boolean }
 ): string[] {
   return [
     // Kullanıcının kendi yt-dlp yapılandırması (-o, -f, --exec, --cookies-from-browser…) karışmasın.
     '--ignore-config',
+    ...(o.privateMode ? ['--no-cache-dir'] : []),
     '-J',
     '--flat-playlist',
     '--js-runtimes',
@@ -120,6 +121,8 @@ export function buildDownloadArgs(
       ? `!is_live & id = "${req.source.expectId}"`
       : '!is_live'
   a.push('--break-match-filters', filter)
+  // Gizli indirme: yt-dlp'nin kalıcı önbelleği (oynatıcı/imza verisi) de kullanılmaz.
+  if (req.private) a.push('--no-cache-dir')
 
   // Hız: HLS/DASH parçaları paralel iner; aria2c varsa tek dosya da birden çok bağlantıyla iner
   // (sunucu bağlantı başına hız sınırlıyorsa ölçülen fark ~4 kat: 62 sn → 14 sn).
@@ -134,7 +137,8 @@ export function buildDownloadArgs(
   }
 
   if (req.source.kind === 'url') {
-    if (!ctx.noArchive) a.push('--download-archive', ctx.archivePath)
+    // Gizli indirme arşive yazılmaz (archive.txt video kimliklerini kalıcı tutar).
+    if (!ctx.noArchive && !req.private) a.push('--download-archive', ctx.archivePath)
     if (req.source.playlistIndex !== undefined) {
       a.push('--playlist-items', String(req.source.playlistIndex))
     }

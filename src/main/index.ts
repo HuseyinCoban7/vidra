@@ -114,7 +114,16 @@ async function start(): Promise<void> {
     speedBoost: true,
     connections: 8,
     backgroundDownloads: true,
-    clipboardSuggest: true
+    clipboardSuggest: true,
+    privateOutputDir: join(app.getPath('videos'), 'Vidra Gizli')
+  }
+  // Gizli mod yalnız bellekte tutulur: uygulama her açılışta normal modda başlar.
+  let privateMode = false
+  const privacy = {
+    get: (): boolean => privateMode,
+    set: (on: boolean): void => {
+      privateMode = on
+    }
   }
   const store = new Store(paths.db, defaults)
   const binaries = new BinaryManager(paths.bin)
@@ -152,7 +161,8 @@ async function start(): Promise<void> {
     binaries,
     sniffer,
     runCollect,
-    archivePath: paths.archive
+    archivePath: paths.archive,
+    privacy
   }
   registerIpc(deps)
 
@@ -168,8 +178,15 @@ async function start(): Promise<void> {
       showWindow()
       send(CH.appNavigate, 'queue')
     }
-    for (const it of done) notify('İndirme tamamlandı', it.request.title, openQueue)
-    for (const it of failed) notify('İndirme başarısız', it.request.title, openQueue)
+    // Gizli indirmelerin başlığı bildirime (ve Windows'un bildirim geçmişine) yazılmaz.
+    const label = (title: string, isPrivate?: boolean): string =>
+      isPrivate ? 'Gizli indirme' : title
+    for (const it of done) {
+      notify('İndirme tamamlandı', label(it.request.title, it.request.private), openQueue)
+    }
+    for (const it of failed) {
+      notify('İndirme başarısız', label(it.request.title, it.request.private), openQueue)
+    }
   })
 
   // Çarpı: indirme sürüyorsa ve ayar açıksa pencere tepsiye saklanır, indirmeler devam eder.
@@ -193,7 +210,7 @@ async function start(): Promise<void> {
   // Pano önerisi: yalnız pencere odaklanınca okunur, yalnız tek başına bir http(s) bağlantısıysa iletilir.
   let lastSuggested: string | null = null
   win.on('focus', () => {
-    if (!store.getSettings().clipboardSuggest) return
+    if (!store.getSettings().clipboardSuggest || privateMode) return
     void Promise.resolve(clipboard.readText()).then((text) => {
       const url = pickClipboardUrl(text, lastSuggested)
       if (!url) return

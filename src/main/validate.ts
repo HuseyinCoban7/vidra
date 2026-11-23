@@ -118,6 +118,7 @@ export function sanitizeRequest(v: unknown): DownloadRequest {
   return {
     source: source(v.source),
     title: v.title.slice(0, 300),
+    ...(v.private !== undefined ? { private: bool(v.private, 'gizli mod') } : {}),
     mode: oneOf(v.mode, ['av', 'audio'], 'mod'),
     videoFormatId: formatId(v.videoFormatId),
     audioFormatId: formatId(v.audioFormatId),
@@ -167,6 +168,11 @@ export function sanitizeSettingsPatch(v: unknown): Partial<Settings> {
   }
   if (v.clipboardSuggest !== undefined) {
     out.clipboardSuggest = bool(v.clipboardSuggest, 'pano önerisi')
+  }
+  if (v.privateOutputDir !== undefined) {
+    const dir = dirOrEmpty(v.privateOutputDir)
+    if (dir === '') throw new Error('Geçersiz klasör')
+    out.privateOutputDir = dir
   }
   if (v.connections !== undefined) {
     if (typeof v.connections !== 'number' || !Number.isFinite(v.connections)) {

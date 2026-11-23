@@ -327,3 +327,28 @@ test('hasActive reports running or queued work', () => {
   q.add(req(1))
   expect(q.hasActive()).toBe(true)
 })
+
+const privReq = (i: number): DownloadRequest => ({ ...req(i), private: true })
+
+test('private items are never written to the store and leave no history', async () => {
+  const q = make()
+  q.add(privReq(1))
+  runs[0].emit('VIDRA_FILE "D:\\\\p.mkv"')
+  runs[0].exit(0)
+  await flush()
+  expect(q.list()[0]).toMatchObject({ status: 'done' })
+  expect(store.listQueue()).toHaveLength(0)
+  expect(store.listHistory()).toHaveLength(0)
+})
+
+test('ending the private session removes only private items and stops them', async () => {
+  const q = make()
+  q.add(req(1))
+  q.add(privReq(2))
+  const p = q.endPrivateSession()
+  runs[1].exit(1)
+  await p
+  expect(runs[1].kill).toHaveBeenCalled()
+  expect(runs[0].kill).not.toHaveBeenCalled()
+  expect(q.list().map((i) => i.request.title)).toEqual(['v1'])
+})

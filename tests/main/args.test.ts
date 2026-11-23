@@ -175,3 +175,14 @@ test('aria2c accelerator opens several connections per file when its path is giv
   )
   expect(buildDownloadArgs(base, ctx)).not.toContain('--downloader')
 })
+
+test('private downloads keep no records: no archive and no yt-dlp cache', () => {
+  const a = buildDownloadArgs({ ...base, private: true }, ctx)
+  expect(a).not.toContain('--download-archive')
+  expect(a).toContain('--no-cache-dir')
+  expect(buildDownloadArgs(base, ctx)).not.toContain('--no-cache-dir')
+  expect(buildAnalyzeArgs('https://x', { denoPath: 'd', privateMode: true })).toContain(
+    '--no-cache-dir'
+  )
+  expect(buildAnalyzeArgs('https://x', { denoPath: 'd' })).not.toContain('--no-cache-dir')
+})

@@ -23,6 +23,8 @@ export type IpcDeps = {
   runCollect: typeof runCollect
   /** yt-dlp indirme arşivi (archive.txt): "geçmişi temizle" isteğe bağlı olarak bunu da sıfırlar. */
   archivePath: string
+  /** Gizli mod: oturum boyunca bellekte; açıkken hiçbir kayıt yazılmaz. */
+  privacy: { get(): boolean; set(on: boolean): void }
 }
 
 const BINARY_NAMES: readonly BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno', 'aria2c']
@@ -110,7 +112,19 @@ export function registerIpc(d: IpcDeps): void {
   })
 
   // --- analyze
-  ipcMain.handle(CH.analyze, (_e, url) => d.analyzer.analyze(assertHttpUrl(url)))
+  ipcMain.handle(CH.analyze, (_e, url) =>
+    d.analyzer.analyze(assertHttpUrl(url), undefined, d.privacy.get())
+  )
+
+  // --- gizli mod
+  ipcMain.handle(CH.appGetPrivate, () => d.privacy.get())
+  ipcMain.handle(CH.appSetPrivate, (_e, on) => d.privacy.set(on === true))
+  ipcMain.handle(CH.appEndPrivate, async () => {
+    // Gizli öğeleri durdur ve bellekten sil, açık sayfa görünümünü kapat, normal moda dön.
+    await d.queue.endPrivateSession()
+    d.sniffer.close()
+    d.privacy.set(false)
+  })
 
   // --- sniffer
   ipcMain.handle(CH.snifferOpen, (_e, url) => d.sniffer.open(assertHttpUrl(url)))
@@ -127,7 +141,7 @@ export function registerIpc(d: IpcDeps): void {
   ipcMain.handle(CH.snifferAnalyzeStream, async (_e, id) => {
     const stream = d.sniffer.get(assertId(id))
     if (!stream) return { kind: 'error', code: 'unknown', message: 'Akış bulunamadı' }
-    const result = await d.analyzer.analyze(stream.url, stream.headers)
+    const result = await d.analyzer.analyze(stream.url, stream.headers, d.privacy.get())
     // Akışın kendi adı genelde "master"/"index"tir; sayfa başlığı varsa onu öner.
     return result.kind === 'video' && stream.pageTitle
       ? { ...result, title: stream.pageTitle }
@@ -172,7 +186,10 @@ export function registerIpc(d: IpcDeps): void {
         }
         headers = stream.headers
       }
-      if (!req.outputDir) req.outputDir = settings.outputDir
+      // Gizli mod açıksa istek ne derse desin gizli işaretlenir ve gizli klasöre iner.
+      if (d.privacy.get()) req.private = true
+      if (!req.outputDir)
+        req.outputDir = req.private ? settings.privateOutputDir : settings.outputDir
       if (!req.template) {
         req.template =
           req.source.kind === 'sniffed'

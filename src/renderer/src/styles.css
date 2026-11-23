@@ -848,3 +848,51 @@ input[type='range'] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- gizli mod: vurgu rengi amberden lila-griye döner ---------- */
+:root[data-private='true'] {
+  --amber: #c3b5ff;
+  --amber-deep: #8e7bf0;
+  --amber-ink: #16102f;
+}
+:root[data-private='true'] .rail {
+  background: linear-gradient(180deg, #1d1838 0%, var(--ink) 100%);
+}
+.privacy-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  background: linear-gradient(90deg, #2b2358, #1f1a42);
+  color: #e6e0ff;
+  font-size: 13px;
+}
+.privacy-bar svg {
+  flex: none;
+}
+.privacy-bar .btn {
+  height: 30px;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: inherit;
+}
+.privacy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.privacy-toggle:hover {
+  background: var(--night-2);
+  color: var(--text);
+}
+.privacy-toggle .switch {
+  margin-left: auto;
+}
+.pill.private {
+  color: var(--violet);
+}

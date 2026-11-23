@@ -31,7 +31,10 @@ const api: VidraApi = {
   },
   app: {
     onNavigate: (cb) => on(CH.appNavigate, cb),
-    onClipboardUrl: (cb) => on(CH.appClipboardUrl, cb)
+    onClipboardUrl: (cb) => on(CH.appClipboardUrl, cb),
+    getPrivate: () => invoke(CH.appGetPrivate),
+    setPrivate: (on) => invoke(CH.appSetPrivate, on),
+    endPrivate: () => invoke(CH.appEndPrivate)
   },
   queue: {
     list: () => invoke(CH.queueList),

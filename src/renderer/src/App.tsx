@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import type { BinaryStatus, QueueItem, Settings } from '../../shared/types'
 import { DownloadTab } from './components/DownloadTab'
 import { HistoryView } from './components/HistoryView'
-import { IconDownload, IconHistory, IconQueue, IconSettings, Logo } from './components/Icons'
+import {
+  IconDownload,
+  IconHistory,
+  IconIncognito,
+  IconQueue,
+  IconSettings,
+  Logo
+} from './components/Icons'
 import { QueueView } from './components/QueueView'
 import { SettingsView } from './components/SettingsView'
 import { SetupScreen } from './components/SetupScreen'
@@ -25,15 +32,44 @@ function App(): React.JSX.Element {
   const [tab, setTab] = useState<Tab>('download')
   const [recaptureId, setRecaptureId] = useState<string | null>(null)
   const [suggestedUrl, setSuggestedUrl] = useState<string | null>(null)
+  const [privateMode, setPrivateMode] = useState(false)
+  const [confirmEnd, setConfirmEnd] = useState(false)
 
   const refreshBinaries = useCallback(() => {
     void window.vidra.binaries.status().then(setBinaries)
   }, [])
 
+  // Gizli modda tüm arayüzün vurgu rengi değişir: hangi modda olduğun hep belli.
+  useEffect(() => {
+    document.documentElement.dataset.private = String(privateMode)
+    if (privateMode) setSuggestedUrl(null)
+  }, [privateMode])
+
+  async function togglePrivate(on: boolean): Promise<void> {
+    await window.vidra.app.setPrivate(on)
+    setPrivateMode(on)
+  }
+
+  const privateActive = queue.some(
+    (i) => i.request.private && (i.status === 'running' || i.status === 'queued')
+  )
+
+  async function endPrivate(confirmed = false): Promise<void> {
+    // Süren gizli indirme varsa önce şeridin içinde onay istenir.
+    if (privateActive && !confirmed) {
+      setConfirmEnd(true)
+      return
+    }
+    setConfirmEnd(false)
+    await window.vidra.app.endPrivate()
+    setPrivateMode(false)
+  }
+
   useEffect(() => {
     refreshBinaries()
     void window.vidra.settings.get().then(setSettings)
     void window.vidra.queue.list().then(setQueue)
+    void window.vidra.app.getPrivate().then(setPrivateMode)
     const offQueue = window.vidra.queue.onChanged(setQueue)
     const offUpdates = window.vidra.binaries.onUpdatesAvailable(setUpdates)
     const offNavigate = window.vidra.app.onNavigate((t) => setTab(t))
@@ -96,13 +132,50 @@ function App(): React.JSX.Element {
             </button>
           ))}
         </nav>
-        <div className="rail-foot" title={tr.settings.speedBoostHint}>
+        <label className="privacy-toggle" style={{ marginTop: 'auto' }}>
+          <IconIncognito size={19} />
+          {tr.privacy.label}
+          <span className="switch">
+            <input
+              type="checkbox"
+              checked={privateMode}
+              onChange={(e) => void togglePrivate(e.target.checked)}
+            />
+          </span>
+        </label>
+        <div className="rail-foot" style={{ marginTop: 0 }} title={tr.settings.speedBoostHint}>
           <span className={`dot${aria2?.installed && settings.speedBoost ? ' on' : ''}`} />
           {boost}
         </div>
       </aside>
 
       <main className="main">
+        {privateMode && (
+          <div className="privacy-bar" role="status">
+            <IconIncognito size={18} />
+            {confirmEnd ? (
+              <>
+                <span className="grow">{tr.privacy.endConfirm}</span>
+                <button className="btn" onClick={() => void endPrivate(true)}>
+                  {tr.privacy.end}
+                </button>
+                <button className="btn" onClick={() => setConfirmEnd(false)}>
+                  {tr.history.cancel}
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="grow">
+                  {tr.privacy.banner} {tr.privacy.folder}:{' '}
+                  <span className="mono">{settings.privateOutputDir}</span>
+                </span>
+                <button className="btn" onClick={() => void endPrivate()}>
+                  {tr.privacy.end}
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <UpdateBanner
           updates={updates}
           onInstalled={() => {
@@ -121,6 +194,7 @@ function App(): React.JSX.Element {
             <div hidden={tab !== 'download'}>
               <DownloadTab
                 settings={settings}
+                privateMode={privateMode}
                 recaptureId={recaptureId}
                 suggestedUrl={suggestedUrl}
                 onDismissSuggestion={() => setSuggestedUrl(null)}

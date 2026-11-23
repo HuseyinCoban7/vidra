@@ -16,6 +16,8 @@ import { SnifferPanel } from './SnifferPanel'
 
 type Props = {
   settings: Settings
+  /** Gizli modda küçük resim yüklenmez (Chromium önbelleğe yazardı). */
+  privateMode: boolean
   /** Doluysa: kuyruktaki bir indirme için akış yeniden yakalanıyor. */
   recaptureId: string | null
   /** Panodan önerilen bağlantı (pencere odaklanınca). */
@@ -35,6 +37,7 @@ const failure = (err: unknown): AnalyzeResult => ({
 
 export function DownloadTab({
   settings,
+  privateMode,
   recaptureId,
   suggestedUrl,
   onDismissSuggestion,
@@ -190,6 +193,7 @@ export function DownloadTab({
           info={result}
           source={analysis.source}
           settings={settings}
+          privateMode={privateMode}
           onQueue={(req) => queueUp([req])}
         />
       )}

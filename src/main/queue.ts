@@ -125,6 +125,12 @@ export class DownloadQueue extends EventEmitter {
     await Promise.all([...this.running.keys()].map((id) => this.pause(id)))
   }
 
+  /** "Gizli oturumu bitir": gizli öğeleri durdurur ve bellekten siler; normal öğelere dokunmaz. */
+  async endPrivateSession(): Promise<void> {
+    const ids = [...this.items.values()].filter((i) => i.request.private).map((i) => i.id)
+    for (const id of ids) await this.remove(id)
+  }
+
   async remove(id: string): Promise<void> {
     const run = this.running.get(id)
     if (run) {
@@ -252,6 +258,7 @@ export class DownloadQueue extends EventEmitter {
   }
 
   private recordHistory(item: QueueItem, filePath: string): void {
+    if (item.request.private) return // gizli indirme geçmişe yazılmaz
     const src = item.request.source
     const url = src.kind === 'sniffed' ? src.pageUrl : src.url
     let site = ''
@@ -272,6 +279,8 @@ export class DownloadQueue extends EventEmitter {
   }
 
   private persist(item: QueueItem): void {
+    // Gizli öğeler yalnız bellekte yaşar: veritabanına hiç yazılmaz (uygulama kapanınca kaybolur).
+    if (item.request.private) return
     try {
       this.deps.store.upsertQueueItem({ ...item, progress: null })
     } catch (err) {

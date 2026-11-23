@@ -53,9 +53,9 @@ export function SettingsView({
     }
   }
 
-  async function chooseDir(): Promise<void> {
+  async function chooseDir(key: 'outputDir' | 'privateOutputDir' = 'outputDir'): Promise<void> {
     const dir = await window.vidra.settings.chooseDir()
-    if (dir) await save({ outputDir: dir })
+    if (dir) await save({ [key]: dir })
   }
 
   async function checkUpdates(): Promise<void> {
@@ -91,6 +91,19 @@ export function SettingsView({
           <div className="row">
             <span className="grow mono">{settings.outputDir}</span>
             <button className="btn" onClick={() => void chooseDir()}>
+              <IconFolder size={17} />
+              {tr.settings.change}
+            </button>
+          </div>
+        </div>
+        <div className="setting">
+          <div className="label">
+            {tr.settings.privateOutputDir}
+            <small>{tr.settings.privateOutputDirHint}</small>
+          </div>
+          <div className="row">
+            <span className="grow mono">{settings.privateOutputDir}</span>
+            <button className="btn" onClick={() => void chooseDir('privateOutputDir')}>
               <IconFolder size={17} />
               {tr.settings.change}
             </button>

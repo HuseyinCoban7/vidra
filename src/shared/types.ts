@@ -53,6 +53,8 @@ export type Source =
 export type DownloadRequest = {
   source: Source
   title: string
+  /** Gizli mod: kuyruk/geçmiş/arşiv/önbelleğe hiçbir kayıt yazılmaz. */
+  private?: boolean
   mode: 'av' | 'audio'
   videoFormatId: string | null
   audioFormatId: string | null
@@ -109,6 +111,8 @@ export type Settings = {
   backgroundDownloads: boolean
   /** Pencere odaklanınca panodaki video bağlantısını önerir. */
   clipboardSuggest: boolean
+  /** Gizli moddaki indirmelerin klasörü. */
+  privateOutputDir: string
 }
 /** aria2c isteğe bağlıdır (hızlandırıcı); diğer üçü uygulamanın çalışması için gerekir. */
 export type BinaryName = 'yt-dlp' | 'ffmpeg' | 'deno' | 'aria2c'
