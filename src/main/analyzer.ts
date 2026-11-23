@@ -1,0 +1,22 @@
+import type { AnalyzeResult } from '../shared/types'
+import { runCollect } from './process'
+import { buildAnalyzeArgs } from './ytdlp/args'
+import { classifyError } from './ytdlp/output'
+import { parseInfoJson } from './ytdlp/parseInfo'
+
+export class Analyzer {
+  constructor(
+    private readonly deps: { ytdlp: string; denoPath: string; collect?: typeof runCollect }
+  ) {}
+
+  async analyze(url: string, headers?: Record<string, string>): Promise<AnalyzeResult> {
+    const args = buildAnalyzeArgs(url, { headers, denoPath: this.deps.denoPath })
+    const r = await (this.deps.collect ?? runCollect)(this.deps.ytdlp, args)
+    if (r.code !== 0) return { kind: 'error', ...classifyError(r.stderr) }
+    try {
+      return parseInfoJson(JSON.parse(r.stdout), url)
+    } catch {
+      return { kind: 'error', code: 'unknown', message: 'Yanıt çözümlenemedi' }
+    }
+  }
+}
