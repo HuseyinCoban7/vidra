@@ -72,7 +72,9 @@ async function start(): Promise<void> {
     templatePreset: 'default',
     customTemplate: '',
     subtitleLangs: ['tr', 'en'],
-    autoSubs: false
+    autoSubs: false,
+    speedBoost: true,
+    connections: 8
   }
   const store = new Store(paths.db, defaults)
   const binaries = new BinaryManager(paths.bin)
@@ -86,7 +88,13 @@ async function start(): Promise<void> {
         denoPath: binaries.paths.deno,
         archivePath: paths.archive,
         headers,
-        noArchive: opts?.noArchive
+        noArchive: opts?.noArchive,
+        connections: store.getSettings().connections,
+        // Hızlandırıcı: ayar açıksa ve aria2c kuruluysa dosya çok bağlantıyla iner.
+        aria2c:
+          store.getSettings().speedBoost && existsSync(binaries.paths.aria2c)
+            ? binaries.paths.aria2c
+            : undefined
       }),
     // yt-dlp henüz kurulmadıysa kuyruk bekler, hatalı "başarısız" kayıtları oluşturmaz.
     concurrency: () => (existsSync(binaries.paths.ytdlp) ? store.getSettings().concurrency : 0)
@@ -103,7 +111,8 @@ async function start(): Promise<void> {
     analyzer,
     binaries,
     sniffer,
-    runCollect
+    runCollect,
+    archivePath: paths.archive
   }
   registerIpc(deps)
 

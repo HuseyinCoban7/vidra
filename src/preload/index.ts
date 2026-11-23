@@ -40,7 +40,8 @@ const api: VidraApi = {
   },
   history: {
     list: () => invoke(CH.historyList),
-    showInFolder: (filePath) => invoke(CH.historyShowInFolder, filePath)
+    showInFolder: (filePath) => invoke(CH.historyShowInFolder, filePath),
+    clear: (alsoArchive) => invoke(CH.historyClear, alsoArchive)
   },
   settings: {
     get: () => invoke(CH.settingsGet),

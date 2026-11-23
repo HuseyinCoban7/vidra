@@ -161,5 +161,12 @@ export function sanitizeSettingsPatch(v: unknown): Partial<Settings> {
   if (v.customTemplate !== undefined) out.customTemplate = textOrEmpty(v.customTemplate, 'şablon')
   if (v.subtitleLangs !== undefined) out.subtitleLangs = langs(v.subtitleLangs)
   if (v.autoSubs !== undefined) out.autoSubs = bool(v.autoSubs, 'otomatik altyazı')
+  if (v.speedBoost !== undefined) out.speedBoost = bool(v.speedBoost, 'hızlandırma')
+  if (v.connections !== undefined) {
+    if (typeof v.connections !== 'number' || !Number.isFinite(v.connections)) {
+      throw new Error('Geçersiz bağlantı sayısı')
+    }
+    out.connections = v.connections
+  }
   return out
 }

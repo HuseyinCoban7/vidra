@@ -61,3 +61,21 @@ test.each([
 test('message is last ERROR line without prefix', () => {
   expect(classifyError('WARNING: a\nERROR: first\nERROR: second\n').message).toBe('second')
 })
+
+test('parses the aria2c console readout into progress', () => {
+  const r = parseOutputLine('[#74bcc1 3.0MiB/12MiB(25%) CN:8 DL:1.5MiB ETA:1m6s]')
+  expect(r).toEqual({
+    type: 'progress',
+    progress: {
+      percent: 25,
+      downloadedBytes: 3 * 1024 * 1024,
+      totalBytes: 12 * 1024 * 1024,
+      speed: 1.5 * 1024 * 1024,
+      eta: 66,
+      status: 'downloading'
+    }
+  })
+  expect(parseOutputLine('   [#a1 512KiB/2.0GiB(0%) CN:1 DL:0B]')).toMatchObject({
+    progress: { downloadedBytes: 512 * 1024, eta: null, speed: 0 }
+  })
+})

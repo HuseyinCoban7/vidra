@@ -108,3 +108,12 @@ test('accepts a playlist expectId and rejects ones that could break the match fi
     ).toThrow()
   }
 })
+
+test('settings patch accepts speed options', () => {
+  expect(sanitizeSettingsPatch({ speedBoost: false, connections: 4 })).toEqual({
+    speedBoost: false,
+    connections: 4
+  })
+  expect(() => sanitizeSettingsPatch({ speedBoost: 'yes' })).toThrow()
+  expect(() => sanitizeSettingsPatch({ connections: 'many' })).toThrow()
+})

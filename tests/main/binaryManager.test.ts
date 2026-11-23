@@ -65,7 +65,7 @@ test('status works offline', async () => {
     throw new Error('no network')
   }) as unknown as typeof fetch
   const s = await new BinaryManager(dir, offline).status()
-  expect(s.map((b) => b.name)).toEqual(['yt-dlp', 'ffmpeg', 'deno'])
+  expect(s.map((b) => b.name)).toEqual(['yt-dlp', 'ffmpeg', 'deno', 'aria2c'])
   expect(s.every((b) => !b.installed && b.latest === null)).toBe(true)
 })
 
@@ -74,4 +74,20 @@ test('status reports installed version after install', async () => {
   await mgr.install('yt-dlp')
   const ytdlp = (await mgr.status()).find((b) => b.name === 'yt-dlp')
   expect(ytdlp).toMatchObject({ installed: true, version: '2026.11.01' })
+})
+
+test('aria2c uses a pinned version and hash: no GitHub API call, a wrong file is rejected', async () => {
+  // aria2 sürümlerinde hash dosyası/özeti yok; hash Chocolatey ve Scoop manifestleriyle karşılaştırılıp sabitlendi.
+  const calls: string[] = []
+  const f = (async (input: string | URL | Request) => {
+    const url = String(input)
+    calls.push(url)
+    if (url.endsWith('.zip')) return new Response(Buffer.from('not the real zip'))
+    return new Response('not found', { status: 404 })
+  }) as unknown as typeof fetch
+  await expect(new BinaryManager(dir, f).install('aria2c')).rejects.toBeInstanceOf(ChecksumError)
+  expect(calls).toEqual([
+    'https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip'
+  ])
+  expect(existsSync(join(dir, 'aria2c.exe'))).toBe(false)
 })

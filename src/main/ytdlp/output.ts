@@ -5,7 +5,43 @@ export type OutputEvent = { type: 'progress'; progress: Progress } | { type: 'fi
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
+const UNITS: Record<string, number> = {
+  B: 1,
+  KiB: 1024,
+  MiB: 1024 ** 2,
+  GiB: 1024 ** 3,
+  TiB: 1024 ** 4
+}
+const bytes = (value: string, unit: string): number => Number(value) * (UNITS[unit] ?? 1)
+
+/** "1h2m3s" / "1m6s" / "9s" → saniye */
+function etaSeconds(text: string | undefined): number | null {
+  if (!text) return null
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(text)
+  if (!m || text === '') return null
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0)
+}
+
+// aria2c hızlandırıcı açıkken yt-dlp ilerleme şablonunu basmaz; ilerleme aria2c'nin kendi satırından okunur:
+// [#74bcc1 3.0MiB/12MiB(25%) CN:8 DL:1.5MiB ETA:1m6s]
+const ARIA2_READOUT =
+  /\[#\w+ ([\d.]+)(B|KiB|MiB|GiB|TiB)\/([\d.]+)(B|KiB|MiB|GiB|TiB)\((\d+)%\)(?: CN:\d+)? DL:([\d.]+)(B|KiB|MiB|GiB|TiB)(?: ETA:(\w+))?\]/
+
 export function parseOutputLine(line: string): OutputEvent | null {
+  const aria = ARIA2_READOUT.exec(line)
+  if (aria) {
+    return {
+      type: 'progress',
+      progress: {
+        percent: Number(aria[5]),
+        downloadedBytes: bytes(aria[1], aria[2]),
+        totalBytes: bytes(aria[3], aria[4]),
+        speed: bytes(aria[6], aria[7]),
+        eta: etaSeconds(aria[8]),
+        status: 'downloading'
+      }
+    }
+  }
   if (line.startsWith(FILE_PREFIX)) {
     try {
       const path: unknown = JSON.parse(line.slice(FILE_PREFIX.length))

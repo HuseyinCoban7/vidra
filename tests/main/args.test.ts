@@ -161,3 +161,17 @@ test('playlist downloads get playlist subfolder', () => {
     TEMPLATES.series
   )
 })
+
+test('parallel fragments always use the configured connection count', () => {
+  expect(after(buildDownloadArgs(base, { ...ctx, connections: 6 }), '-N')).toBe('6')
+  expect(after(buildDownloadArgs(base, ctx), '-N')).toBe('8')
+})
+
+test('aria2c accelerator opens several connections per file when its path is given', () => {
+  const a = buildDownloadArgs(base, { ...ctx, connections: 8, aria2c: 'B\aria2c.exe' })
+  expect(after(a, '--downloader')).toBe('B\aria2c.exe')
+  expect(after(a, '--downloader-args')).toBe(
+    'aria2c:-x 8 -s 8 -k 1M --file-allocation=none --summary-interval=0 --console-log-level=warn'
+  )
+  expect(buildDownloadArgs(base, ctx)).not.toContain('--downloader')
+})

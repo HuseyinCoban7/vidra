@@ -115,3 +115,16 @@ test('data persists across reopen', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('connections are clamped to 1..16', () => {
+  expect(s.setSettings({ connections: 99 }).connections).toBe(16)
+  expect(s.setSettings({ connections: 0 }).connections).toBe(1)
+})
+
+test('clearHistory removes every history row and frees url hashes', () => {
+  s.addHistory(entry('a', 1, 'https://site.com/a'))
+  s.addHistory(entry('b', 2, 'https://site.com/b'))
+  s.clearHistory()
+  expect(s.listHistory()).toEqual([])
+  expect(s.hasUrlHash(urlHash('https://site.com/a'))).toBe(false)
+})

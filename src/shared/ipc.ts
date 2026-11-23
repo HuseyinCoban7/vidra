@@ -43,6 +43,8 @@ export interface VidraApi {
   history: {
     list(): Promise<HistoryEntry[]>
     showInFolder(filePath: string): Promise<void>
+    /** alsoArchive: yt-dlp indirme kaydını da sıfırla (aynı videolar yeniden indirilebilsin). */
+    clear(alsoArchive: boolean): Promise<void>
   }
   settings: {
     get(): Promise<Settings>
@@ -74,6 +76,7 @@ export const CH = {
   queueChanged: 'queue:changed',
   historyList: 'history:list',
   historyShowInFolder: 'history:showInFolder',
+  historyClear: 'history:clear',
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
   settingsChooseDir: 'settings:chooseDir',

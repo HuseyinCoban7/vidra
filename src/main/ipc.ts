@@ -21,9 +21,11 @@ export type IpcDeps = {
   binaries: BinaryManager
   sniffer: Sniffer
   runCollect: typeof runCollect
+  /** yt-dlp indirme arşivi (archive.txt): "geçmişi temizle" isteğe bağlı olarak bunu da sıfırlar. */
+  archivePath: string
 }
 
-const BINARY_NAMES: readonly BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno']
+const BINARY_NAMES: readonly BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno', 'aria2c']
 const MAX_BATCH = 5000 // büyük kanal/listede "tümünü seç" tek istekte kuyruğa girebilsin
 const EXT_TAIL = '.%(ext)s'
 
@@ -186,6 +188,11 @@ export function registerIpc(d: IpcDeps): void {
 
   // --- history
   ipcMain.handle(CH.historyList, () => d.store.listHistory())
+  ipcMain.handle(CH.historyClear, (_e, alsoArchive) => {
+    d.store.clearHistory()
+    // İsteğe bağlı: yt-dlp arşivi de silinirse aynı videolar yeniden indirilebilir.
+    if (alsoArchive === true) rmSync(d.archivePath, { force: true })
+  })
   ipcMain.handle(CH.historyShowInFolder, (_e, filePath) => {
     // Yalnız uygulamanın kendi kayıtlarındaki dosyalar gösterilebilir.
     const known =

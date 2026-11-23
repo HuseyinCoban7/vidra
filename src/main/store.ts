@@ -62,6 +62,9 @@ export class Store {
     if (next.concurrency !== undefined) {
       next.concurrency = Math.min(5, Math.max(1, Math.round(next.concurrency)))
     }
+    if (next.connections !== undefined) {
+      next.connections = Math.min(16, Math.max(1, Math.round(next.connections)))
+    }
     const upsert = this.db.prepare(
       'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
     )
@@ -113,6 +116,11 @@ export class Store {
       urlHash: r.url_hash,
       finishedAt: r.finished_at
     }))
+  }
+
+  /** Tüm geçmişi siler; sniffer'ın "zaten indirilmiş" kontrolü de böylece sıfırlanır. */
+  clearHistory(): void {
+    this.db.prepare('DELETE FROM history').run()
   }
 
   hasUrlHash(hash: string): boolean {

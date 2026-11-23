@@ -55,3 +55,11 @@ test('kill uses taskkill tree', async () => {
     expect.any(Function)
   )
 })
+
+test('splits lines on a lone carriage return (aria2c redraws its progress with CR)', async () => {
+  const h = runProcess(node, ['-e', 'process.stdout.write("[#a 1MiB]\\r[#a 2MiB]\\rdone\\n")'])
+  const lines: string[] = []
+  h.onLine((l) => lines.push(l))
+  await h.done
+  expect(lines).toEqual(['[#a 1MiB]', '[#a 2MiB]', 'done'])
+})

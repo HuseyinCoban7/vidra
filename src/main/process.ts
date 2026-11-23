@@ -33,7 +33,8 @@ export function runProcess(exe: string, args: string[]): RunHandle {
 
   const feed = (stream: 'stdout' | 'stderr', chunk: string): void => {
     if (stream === 'stderr') stderr = (stderr + chunk).slice(-STDERR_LIMIT)
-    const parts = (partial[stream] + chunk).split(/\r?\n/)
+    // Tek başına \r de satır sonu sayılır: aria2c ilerlemesini aynı satırı \r ile yeniden çizerek yazar.
+    const parts = (partial[stream] + chunk).split(/\r\n|\r|\n/)
     partial[stream] = parts.pop() ?? ''
     for (const line of parts) for (const cb of listeners) cb(line, stream)
   }

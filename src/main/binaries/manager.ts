@@ -14,7 +14,7 @@ import { ChecksumError, extractSha256, parseSumsFile, sha256File } from './check
 
 export { ChecksumError }
 
-const NAMES: BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno']
+const NAMES: BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno', 'aria2c']
 
 type Source = {
   apiUrl: string
@@ -29,10 +29,13 @@ type Source = {
   targets: (file: string) => { from: string; to: string }[]
   /** Paket zip ise tar ile açılır. */
   zip: boolean
+  /** Sabit sürüm + hash: yayımcı hash dosyası sunmuyorsa (aria2). API çağrısı yapılmaz. */
+  pinned?: { version: string; sha256: string }
 }
 
 const FFMPEG_ZIP = 'ffmpeg-master-latest-win64-gpl.zip'
 const DENO_ZIP = 'deno-x86_64-pc-windows-msvc.zip'
+const ARIA2_DIR = 'aria2-1.37.0-win-64bit-build1'
 
 const SOURCES: Record<BinaryName, Source> = {
   'yt-dlp': {
@@ -79,13 +82,30 @@ const SOURCES: Record<BinaryName, Source> = {
     }),
     targets: () => [{ from: 'deno.exe', to: 'deno.exe' }],
     zip: true
+  },
+  // aria2 (1.37.0, 2023) sürümlerinde hash dosyası ya da GitHub özeti yok. Hash resmî zip'ten hesaplandı ve
+  // Chocolatey (aria2 1.37.0 checksum64) ile Scoop (bucket/aria2.json) manifestleriyle birebir doğrulandı.
+  aria2c: {
+    apiUrl: '',
+    version: () => 'release-1.37.0',
+    asset: () => ({
+      url: `https://github.com/aria2/aria2/releases/download/release-1.37.0/${ARIA2_DIR}.zip`,
+      file: `${ARIA2_DIR}.zip`
+    }),
+    sums: () => ({ url: '', pick: () => null }),
+    targets: () => [{ from: `${ARIA2_DIR}/aria2c.exe`, to: 'aria2c.exe' }],
+    zip: true,
+    pinned: {
+      version: 'release-1.37.0',
+      sha256: '67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288'
+    }
   }
 }
 
 const GITHUB_HEADERS = { 'User-Agent': 'Vidra', Accept: 'application/vnd.github+json' }
 
 export class BinaryManager {
-  readonly paths: { ytdlp: string; ffmpegDir: string; deno: string }
+  readonly paths: { ytdlp: string; ffmpegDir: string; deno: string; aria2c: string }
   private readonly staging: string
   private readonly backup: string
   private readonly versionsFile: string
@@ -97,7 +117,8 @@ export class BinaryManager {
     this.paths = {
       ytdlp: join(binDir, 'yt-dlp.exe'),
       ffmpegDir: binDir,
-      deno: join(binDir, 'deno.exe')
+      deno: join(binDir, 'deno.exe'),
+      aria2c: join(binDir, 'aria2c.exe')
     }
     this.staging = join(binDir, '.staging')
     this.backup = join(binDir, '.backup')
@@ -141,9 +162,11 @@ export class BinaryManager {
       const asset = src.asset(version)
       const file = join(this.staging, asset.file)
 
-      const sums = src.sums(version, asset.file)
-      const sumsText = await (await this.get(sums.url, GITHUB_HEADERS)).text()
-      const expected = sums.pick(sumsText)
+      let expected: string | null | undefined = src.pinned?.sha256
+      if (!expected) {
+        const sums = src.sums(version, asset.file)
+        expected = sums.pick(await (await this.get(sums.url, GITHUB_HEADERS)).text())
+      }
       if (!expected) throw new ChecksumError(`${asset.file} için hash bulunamadı`)
 
       await this.download(asset.url, file, onProgress)
@@ -161,6 +184,8 @@ export class BinaryManager {
   }
 
   private async latestVersion(name: BinaryName): Promise<string> {
+    const pinned = SOURCES[name].pinned
+    if (pinned) return pinned.version
     const res = await this.get(SOURCES[name].apiUrl, GITHUB_HEADERS)
     return SOURCES[name].version((await res.json()) as Record<string, unknown>)
   }

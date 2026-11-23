@@ -101,8 +101,13 @@ export type Settings = {
   customTemplate: string
   subtitleLangs: string[]
   autoSubs: boolean
+  /** aria2c kuruluysa dosyaları çok bağlantıyla indir. */
+  speedBoost: boolean
+  /** Dosya başına bağlantı / paralel parça sayısı (1–16). */
+  connections: number
 }
-export type BinaryName = 'yt-dlp' | 'ffmpeg' | 'deno'
+/** aria2c isteğe bağlıdır (hızlandırıcı); diğer üçü uygulamanın çalışması için gerekir. */
+export type BinaryName = 'yt-dlp' | 'ffmpeg' | 'deno' | 'aria2c'
 export type BinaryStatus = {
   name: BinaryName
   installed: boolean
