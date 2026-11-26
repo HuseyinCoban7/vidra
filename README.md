@@ -24,8 +24,8 @@ Hangi siteden ne indirdiğiniz ve içeriğin telif durumu sizin sorumluluğunuzd
 
 ## Kurulum
 
-1. `dist\Vidra-Setup-<sürüm>.exe` dosyasını çalıştırın (yönetici izni gerekmez). Başlat menüsünde **Vidra** görünür; görev çubuğuna sabitleyebilirsiniz.
-2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir.
+1. [Releases](../../releases/latest) sayfasından `Vidra-Setup-<sürüm>.exe` dosyasını indirip çalıştırın (yönetici izni gerekmez). Başlat menüsünde **Vidra** görünür; görev çubuğuna sabitleyebilirsiniz.
+2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir (**Ek bilgi → Yine de çalıştır**). İndirdiğiniz dosyanın değiştirilmediğini, sürüm notlarındaki SHA-256 değeriyle karşılaştırarak doğrulayabilirsiniz: `Get-FileHash .\Vidra-Setup-1.0.0.exe`
 3. İlk açılışta yardımcı programlar indirilir (aşağıda; aria2c isteğe bağlı).
 
 ## Yardımcı programlar ve güvenlik
