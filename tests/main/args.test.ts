@@ -170,8 +170,9 @@ test('parallel fragments always use the configured connection count', () => {
 test('aria2c accelerator opens several connections per file when its path is given', () => {
   const a = buildDownloadArgs(base, { ...ctx, connections: 8, aria2c: 'B\aria2c.exe' })
   expect(after(a, '--downloader')).toBe('B\aria2c.exe')
+  // --disable-ipv6: aria2c, IPv6 yolu olmayan ağlarda IPv4'e düşmüyor ("unreachable network", çıkış kodu 1).
   expect(after(a, '--downloader-args')).toBe(
-    'aria2c:-x 8 -s 8 -k 1M --file-allocation=none --summary-interval=0 --console-log-level=warn'
+    'aria2c:-x 8 -s 8 -k 1M --disable-ipv6=true --file-allocation=none --summary-interval=0 --console-log-level=warn'
   )
   expect(buildDownloadArgs(base, ctx)).not.toContain('--downloader')
 })

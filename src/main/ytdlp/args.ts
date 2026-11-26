@@ -132,7 +132,9 @@ export function buildDownloadArgs(
       '--downloader',
       ctx.aria2c,
       '--downloader-args',
-      `aria2c:-x ${connections} -s ${connections} -k 1M --file-allocation=none --summary-interval=0 --console-log-level=warn`
+      // --disable-ipv6: aria2c IPv6 yolu olmayan ağlarda (çoğu ev ağı) IPv4'e düşmüyor ve
+      // "unreachable network" ile 1 koduyla çıkıyordu (download.blender.org üzerinde ölçüldü).
+      `aria2c:-x ${connections} -s ${connections} -k 1M --disable-ipv6=true --file-allocation=none --summary-interval=0 --console-log-level=warn`
     )
   }
 
