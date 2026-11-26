@@ -1,12 +1,12 @@
 # Vidra
 
-Yalnızca kişisel kullanım için, kendi Windows bilgisayarında çalışan video indirici. Bir bağlantı yapıştırırsınız, sitenin sunduğu görüntü/ses kalitelerini ve altyazıları görürsünüz, seçip indirirsiniz. Tek video ve oynatma listesi desteklenir.
+Windows için kişisel video indirici. Bir bağlantı yapıştırırsınız, sitenin sunduğu görüntü/ses kalitelerini ve altyazıları görürsünüz, seçip indirirsiniz. Tek video ve oynatma listesi desteklenir.
 
-Tasarım: [docs/superpowers/specs/2026-11-23-video-downloader-design.md](docs/superpowers/specs/2026-11-23-video-downloader-design.md) · Uygulama planı: [docs/superpowers/plans/2026-11-23-vidra.md](docs/superpowers/plans/2026-11-23-vidra.md)
+**İndir:** [Releases](../../releases/latest) sayfasındaki `Vidra-Setup-<sürüm>.exe` dosyasını indirip çalıştırın.
 
 ## Ne yapar
 
-- Birçok siteyi `yt-dlp` ile çözer (sosyal medya, video siteleri, +18 siteler, DRM'siz film/dizi siteleri).
+- `yt-dlp`'nin desteklediği yüzlerce siteyle çalışır (YouTube, Instagram, X, Vimeo, Twitch, Dailymotion ve diğerleri).
 - `yt-dlp` tanımayan sitelerde **Sayfada ara** ile sayfa uygulamanın içinde, izole bir görünümde açılır; sayfanın yüklediği `.m3u8` / `.mpd` / video akışını yakalar. Hiçbir siteye özel kural içermez.
 - Altyazıyı videoya **gömülü iz** olarak ekler (MKV/MP4). Görüntü/ses yeniden kodlanmaz (`-c copy`), senkron kaymaz.
 - Kuyruk: eşzamanlı indirme sayısı, duraklat/devam, yarıda kalanı sürdürme, aynı videoyu tekrar indirmeme.
