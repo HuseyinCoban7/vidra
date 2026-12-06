@@ -34,6 +34,7 @@ function App(): React.JSX.Element {
   const [suggestedUrl, setSuggestedUrl] = useState<string | null>(null)
   const [privateMode, setPrivateMode] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [downloadKey, setDownloadKey] = useState(0)
 
   const refreshBinaries = useCallback(() => {
     void window.vidra.binaries.status().then(setBinaries)
@@ -45,9 +46,22 @@ function App(): React.JSX.Element {
     if (privateMode) setSuggestedUrl(null)
   }, [privateMode])
 
+  // Gizli moddan çıkınca İndir sekmesi sıfırdan kurulur: gizlide yapıştırılan bağlantı,
+  // analiz sonucu ve yakalanan akışlar normal modda görünmez.
+  function leavePrivate(): void {
+    setPrivateMode(false)
+    setRecaptureId(null)
+    setDownloadKey((k) => k + 1)
+  }
+
   async function togglePrivate(on: boolean): Promise<void> {
     await window.vidra.app.setPrivate(on)
-    setPrivateMode(on)
+    if (on) {
+      setPrivateMode(true)
+      return
+    }
+    await window.vidra.sniffer.close()
+    leavePrivate()
   }
 
   const privateActive = queue.some(
@@ -62,7 +76,7 @@ function App(): React.JSX.Element {
     }
     setConfirmEnd(false)
     await window.vidra.app.endPrivate()
-    setPrivateMode(false)
+    leavePrivate()
   }
 
   useEffect(() => {
@@ -193,6 +207,7 @@ function App(): React.JSX.Element {
             {/* İndir sekmesi hep bağlı kalır: analiz sonucu ve sniffer listesi sekme değişince kaybolmasın. */}
             <div hidden={tab !== 'download'}>
               <DownloadTab
+                key={downloadKey}
                 settings={settings}
                 privateMode={privateMode}
                 recaptureId={recaptureId}

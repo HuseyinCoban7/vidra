@@ -119,6 +119,9 @@ export function DownloadTab({
     setAddError(null)
     try {
       await window.vidra.queue.add(reqs)
+      // Kuyruğa eklendi: bağlantı kutusu ve seçenekler bir sonraki video için boşalır.
+      setUrl('')
+      setAnalysis(null)
       onQueued()
     } catch (err) {
       setAddError(String(err).replace(/^Error: (Error invoking remote method '[^']+': )?/, ''))
