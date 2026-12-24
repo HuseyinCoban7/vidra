@@ -168,10 +168,31 @@ test('parallel fragments always use the configured connection count', () => {
 })
 
 test('aria2c accelerator opens several connections per file when its path is given', () => {
-  const a = buildDownloadArgs(base, { ...ctx, connections: 8, aria2c: 'B\aria2c.exe' })
-  expect(after(a, '--downloader')).toBe('B\aria2c.exe')
+  const a = buildDownloadArgs(base, { ...ctx, connections: 8, aria2c: 'B\\aria2c.exe' })
+  expect(after(a, '--downloader')).toBe('B\\aria2c.exe')
+  // --disable-ipv6: aria2c, IPv6 yolu olmayan ağlarda IPv4'e düşmüyor ("unreachable network", çıkış kodu 1).
   expect(after(a, '--downloader-args')).toBe(
-    'aria2c:-x 8 -s 8 -k 1M --file-allocation=none --summary-interval=0 --console-log-level=warn'
+    'aria2c:-x 8 -s 8 -k 1M --disable-ipv6=true --file-allocation=none --summary-interval=0 --console-log-level=warn'
   )
   expect(buildDownloadArgs(base, ctx)).not.toContain('--downloader')
+})
+
+test('a playlist video fetched by its own address keeps the list name and number for the file name', () => {
+  const a = buildDownloadArgs(
+    {
+      ...base,
+      source: {
+        kind: 'url',
+        url: 'https://x/v?list=1',
+        playlist: { title: 'Dizi: %50\\', index: 7 }
+      }
+    },
+    ctx
+  )
+  expect(a).toContain('--no-playlist')
+  expect(a).not.toContain('--playlist-items')
+  expect(a.filter((_, i) => a[i - 1] === '--parse-metadata')).toEqual([
+    'vidra Dizi\\: %%50:vidra (?P<playlist_title>.+)',
+    'vidra 7:vidra (?P<playlist_index>.+)'
+  ])
 })

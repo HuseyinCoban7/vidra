@@ -48,9 +48,11 @@ export class Sniffer extends EventEmitter {
   private readonly byId = new Map<string, Captured>()
   private readonly sentHeaders = new Map<number, Record<string, string>>()
   private pageTitle = ''
+  private blocker: ElectronBlocker | null = null
+  private blockerReady: Promise<void> | null = null
 
   constructor(
-    private readonly blocker: ElectronBlocker | null,
+    private readonly loadBlocker: () => Promise<ElectronBlocker | null>,
     /** Görünümün ekleneceği ana pencere. */
     private readonly getHost: () => BrowserWindow | null
   ) {
@@ -68,6 +70,33 @@ export class Sniffer extends EventEmitter {
 
   isOpen(): boolean {
     return this.view !== null
+  }
+
+  back(): void {
+    const h = this.view?.webContents.navigationHistory
+    if (h?.canGoBack()) h.goBack()
+  }
+
+  forward(): void {
+    const h = this.view?.webContents.navigationHistory
+    if (h?.canGoForward()) h.goForward()
+  }
+
+  reload(): void {
+    this.view?.webContents.reload()
+  }
+
+  /** Gömülü tarayıcı çubuğu için: adres, başlık, yükleniyor mu, geri/ileri gidilebilir mi. */
+  private emitNav(loading?: boolean): void {
+    const wc = this.view?.webContents
+    if (!wc || wc.isDestroyed()) return
+    this.emit('nav', {
+      url: wc.getURL() || this.pageUrl,
+      title: wc.getTitle(),
+      loading: loading ?? wc.isLoading(),
+      canGoBack: wc.navigationHistory.canGoBack(),
+      canGoForward: wc.navigationHistory.canGoForward()
+    })
   }
 
   open(pageUrl: string): void {
@@ -105,12 +134,31 @@ export class Sniffer extends EventEmitter {
     wc.on('will-redirect', httpOnly)
     wc.on('page-title-updated', (_e, title) => {
       this.pageTitle = title
-      for (const c of this.byId.values()) if (c.pageUrl === pageUrl) c.pageTitle = title
+      for (const c of this.byId.values()) if (c.pageUrl === this.pageUrl) c.pageTitle = title
+      this.emitNav()
     })
+    wc.on('did-start-loading', () => this.emitNav(true))
+    wc.on('did-stop-loading', () => this.emitNav(false))
+    // Kullanıcı sayfa içinde başka bölüme geçerse yakalanan akışların sayfa adresi (Referer) o olur.
+    const navigated = (_e: unknown, url: string): void => {
+      if (/^https?:/i.test(url)) this.pageUrl = url
+      this.emitNav()
+    }
+    wc.on('did-navigate', navigated)
+    wc.on('did-navigate-in-page', navigated)
 
-    void wc.loadURL(pageUrl).catch((err) => {
-      console.warn('[sniffer] sayfa yüklenemedi:', err)
+    // Reklam engelleyici hazır olmadan sayfa yüklenmez.
+    this.blockerReady ??= this.loadBlocker().then((b) => {
+      this.blocker = b
     })
+    void this.blockerReady
+      .then(() => {
+        if (this.view === view && !wc.isDestroyed()) return wc.loadURL(pageUrl)
+        return undefined
+      })
+      .catch((err) => {
+        console.warn('[sniffer] sayfa yüklenemedi:', err)
+      })
   }
 
   /** Görünümü kaldırır ve oturumu temizler. Yakalanan akışlar bellekte kalır (indirme için gerekir). */

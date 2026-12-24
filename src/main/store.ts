@@ -76,6 +76,11 @@ export class Store {
     return this.getSettings()
   }
 
+  /** `fn` içindeki bütün yazımlar tek işlemde yapılır (çok öğe eklerken belirgin hızlanır). */
+  batch(fn: () => void): void {
+    this.db.transaction(fn)()
+  }
+
   upsertQueueItem(item: QueueItem): void {
     this.db
       .prepare(
@@ -103,7 +108,7 @@ export class Store {
       .run(e.id, e.title, e.site, e.url, e.filePath, e.urlHash, e.finishedAt)
   }
 
-  listHistory(limit = 500): HistoryEntry[] {
+  listHistory(limit = 5000): HistoryEntry[] {
     const rows = this.db
       .prepare('SELECT * FROM history ORDER BY finished_at DESC LIMIT ?')
       .all(limit) as HistoryRow[]
@@ -116,6 +121,17 @@ export class Store {
       urlHash: r.url_hash,
       finishedAt: r.finished_at
     }))
+  }
+
+  deleteHistory(id: string): void {
+    this.db.prepare('DELETE FROM history WHERE id = ?').run(id)
+  }
+
+  hasHistoryFile(filePath: string): boolean {
+    return (
+      this.db.prepare('SELECT 1 FROM history WHERE file_path = ? LIMIT 1').get(filePath) !==
+      undefined
+    )
   }
 
   /** Tüm geçmişi siler; sniffer'ın "zaten indirilmiş" kontrolü de böylece sıfırlanır. */

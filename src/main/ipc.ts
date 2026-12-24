@@ -1,9 +1,11 @@
+import { access } from 'node:fs/promises'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { dialog, ipcMain, shell, type BrowserWindow } from 'electron'
+import { extname, join } from 'node:path'
+import { dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { CH } from '../shared/ipc'
-import type { BinaryName, BinaryStatus, DownloadRequest } from '../shared/types'
+import type { BinaryName, BinaryStatus, DownloadRequest, QueueDelta } from '../shared/types'
+import { RELEASE_PAGE } from './appUpdate'
 import type { Analyzer } from './analyzer'
 import { ChecksumError, type BinaryManager } from './binaries/manager'
 import type { runCollect } from './process'
@@ -27,6 +29,8 @@ export type IpcDeps = {
 
 const BINARY_NAMES: readonly BinaryName[] = ['yt-dlp', 'ffmpeg', 'deno', 'aria2c']
 const MAX_BATCH = 5000 // büyük kanal/listede "tümünü seç" tek istekte kuyruğa girebilsin
+/** Yalnız bu türler "Aç" ile çalıştırılır: indirilen dosya program olarak açılamaz. */
+const MEDIA_EXT = /^\.(mkv|mp4|webm|mov|avi|flv|ts|m4v|3gp|mp3|m4a|aac|opus|ogg|flac|wav)$/i
 const EXT_TAIL = '.%(ext)s'
 
 /**
@@ -87,16 +91,43 @@ export function registerIpc(d: IpcDeps): void {
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
   }
 
-  d.queue.on(
-    'changed',
-    throttle(250, (items) => send(CH.queueChanged, items))
-  )
+  /** Yalnız ana penceredeki arayüzün isteği kabul edilir (gömülü sayfa ya da alt çerçeve değil). */
+  const handle = (
+    channel: string,
+    fn: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+  ): void => {
+    ipcMain.handle(channel, (event, ...args: unknown[]) => {
+      const main = d.getWindow()?.webContents
+      if (!main || event.sender !== main || event.senderFrame !== main.mainFrame) {
+        throw new Error('İzin verilmeyen istek')
+      }
+      return fn(event, ...args)
+    })
+  }
+
+  // Değişen öğeler toplanır ve 250 ms'de bir, yalnız onlar gönderilir.
+  const dirty = new Set<string>()
+  const flushQueue = throttle<void>(250, () => {
+    const delta: QueueDelta = { items: [], removed: [] }
+    for (const id of dirty) {
+      const item = d.queue.get(id)
+      if (item) delta.items.push(item)
+      else delta.removed.push(id)
+    }
+    dirty.clear()
+    send(CH.queueChanged, delta)
+  })
+  d.queue.on('changed', (id: string) => {
+    dirty.add(id)
+    flushQueue()
+  })
   d.sniffer.on('streams', (streams) => send(CH.snifferStreams, streams))
+  d.sniffer.on('nav', (nav) => send(CH.snifferNav, nav))
 
   // --- binaries
-  ipcMain.handle(CH.binariesStatus, () => d.binaries.status())
-  ipcMain.handle(CH.binariesCheckUpdates, () => d.binaries.checkUpdates())
-  ipcMain.handle(CH.binariesInstall, async (_e, raw) => {
+  handle(CH.binariesStatus, () => d.binaries.status())
+  handle(CH.binariesCheckUpdates, () => d.binaries.checkUpdates())
+  handle(CH.binariesInstall, async (_e, raw) => {
     const name = binaryName(raw)
     const progress = throttle(100, (p: { received: number; total: number | null }) =>
       send(CH.binariesInstallProgress, { name, ...p })
@@ -105,17 +136,28 @@ export function registerIpc(d: IpcDeps): void {
       await d.binaries.install(name, (received, total) => progress({ received, total }))
     } catch (err) {
       // Renderer'a yalnız "checksum" işareti gider: arayüz kendi Türkçe mesajını gösterir.
-      throw new Error(err instanceof ChecksumError ? 'checksum' : String(err))
+      throw new Error(err instanceof ChecksumError ? 'checksum' : String(err), { cause: err })
     }
   })
 
   // --- analyze
-  ipcMain.handle(CH.analyze, (_e, url) => d.analyzer.analyze(assertHttpUrl(url)))
+  let analysis: AbortController | null = null
+  handle(CH.analyze, (_e, url) => {
+    analysis = new AbortController()
+    return d.analyzer.analyze(assertHttpUrl(url), undefined, analysis.signal)
+  })
+  handle(CH.analyzeCancel, () => analysis?.abort())
+
+  // --- uygulama sürümü
+  handle(CH.appOpenReleasePage, () => shell.openExternal(RELEASE_PAGE))
 
   // --- sniffer
-  ipcMain.handle(CH.snifferOpen, (_e, url) => d.sniffer.open(assertHttpUrl(url)))
-  ipcMain.handle(CH.snifferClose, () => d.sniffer.close())
-  ipcMain.handle(CH.snifferSetBounds, (_e, rect, visible) => {
+  handle(CH.snifferOpen, (_e, url) => d.sniffer.open(assertHttpUrl(url)))
+  handle(CH.snifferClose, () => d.sniffer.close())
+  handle(CH.snifferBack, () => d.sniffer.back())
+  handle(CH.snifferForward, () => d.sniffer.forward())
+  handle(CH.snifferReload, () => d.sniffer.reload())
+  handle(CH.snifferSetBounds, (_e, rect, visible) => {
     const n = (v: unknown): number =>
       typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
     const r = (rect ?? {}) as Record<string, unknown>
@@ -124,7 +166,7 @@ export function registerIpc(d: IpcDeps): void {
       visible === true
     )
   })
-  ipcMain.handle(CH.snifferAnalyzeStream, async (_e, id) => {
+  handle(CH.snifferAnalyzeStream, async (_e, id) => {
     const stream = d.sniffer.get(assertId(id))
     if (!stream) return { kind: 'error', code: 'unknown', message: 'Akış bulunamadı' }
     const result = await d.analyzer.analyze(stream.url, stream.headers)
@@ -133,7 +175,7 @@ export function registerIpc(d: IpcDeps): void {
       ? { ...result, title: stream.pageTitle }
       : result
   })
-  ipcMain.handle(CH.snifferUseForItem, (_e, itemId, streamId) => {
+  handle(CH.snifferUseForItem, (_e, itemId, streamId) => {
     const stream = d.sniffer.get(assertId(streamId))
     if (!stream) throw new Error('Akış bulunamadı')
     d.queue.replaceSource(
@@ -144,8 +186,8 @@ export function registerIpc(d: IpcDeps): void {
   })
 
   // --- queue
-  ipcMain.handle(CH.queueList, () => d.queue.list())
-  ipcMain.handle(CH.queueAdd, (_e, raw) => {
+  handle(CH.queueList, () => d.queue.list())
+  handle(CH.queueAdd, (_e, raw) => {
     if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_BATCH) {
       throw new Error('Geçersiz istek')
     }
@@ -172,52 +214,71 @@ export function registerIpc(d: IpcDeps): void {
         }
         headers = stream.headers
       }
-      if (!req.outputDir) req.outputDir = settings.outputDir
-      if (!req.template) {
-        req.template =
-          req.source.kind === 'sniffed'
-            ? freeLiteralTemplate(req.title, req.outputDir, pendingStems)
-            : resolveTemplate(settings, req.source.playlistIndex !== undefined)
-      }
+      req.outputDir = settings.outputDir
+      req.template =
+        req.source.kind === 'sniffed'
+          ? freeLiteralTemplate(req.title, req.outputDir, pendingStems)
+          : resolveTemplate(
+              settings,
+              req.source.playlistIndex !== undefined || req.source.playlist !== undefined
+            )
       return { req, headers }
     })
-    for (const { req, headers } of prepared) {
-      mkdirSync(req.outputDir, { recursive: true })
-      d.queue.add(req, headers)
+    for (const dir of new Set(prepared.map((p) => p.req.outputDir))) {
+      mkdirSync(dir, { recursive: true })
     }
+    d.queue.addMany(prepared)
   })
-  ipcMain.handle(CH.queuePause, (_e, id) => d.queue.pause(assertId(id)))
-  ipcMain.handle(CH.queueResume, (_e, id) => d.queue.resume(assertId(id)))
-  ipcMain.handle(CH.queueRetry, (_e, id) => d.queue.retry(assertId(id)))
-  ipcMain.handle(CH.queueRemove, (_e, id) => d.queue.remove(assertId(id)))
-  ipcMain.handle(CH.queueRecapture, (_e, id) => {
-    const item = d.queue.list().find((i) => i.id === assertId(id))
+  handle(CH.queuePause, (_e, id) => d.queue.pause(assertId(id)))
+  handle(CH.queueResume, (_e, id) => d.queue.resume(assertId(id)))
+  handle(CH.queueRetry, (_e, id) => d.queue.retry(assertId(id)))
+  handle(CH.queueRemove, (_e, id) => d.queue.remove(assertId(id)))
+  handle(CH.queuePauseAll, () => d.queue.pauseAll())
+  handle(CH.queueResumeAll, () => d.queue.resumeAll())
+  handle(CH.queueClearFinished, () => d.queue.clearFinished())
+  handle(CH.queueRecapture, (_e, id) => {
+    const item = d.queue.get(assertId(id))
     if (item?.request.source.kind === 'sniffed') d.sniffer.open(item.request.source.pageUrl)
   })
 
   // --- history
-  ipcMain.handle(CH.historyList, () => d.store.listHistory())
-  ipcMain.handle(CH.historyClear, (_e, alsoArchive) => {
+  handle(CH.historyList, () =>
+    Promise.all(
+      d.store.listHistory().map(async (h) => ({
+        ...h,
+        missing: await access(h.filePath).then(
+          () => false,
+          () => true
+        )
+      }))
+    )
+  )
+  handle(CH.historyRemove, (_e, id) => d.store.deleteHistory(assertId(id)))
+  handle(CH.historyClear, (_e, alsoArchive) => {
     d.store.clearHistory()
     // İsteğe bağlı: yt-dlp arşivi de silinirse aynı videolar yeniden indirilebilir.
     if (alsoArchive === true) rmSync(d.archivePath, { force: true })
   })
-  ipcMain.handle(CH.historyShowInFolder, (_e, filePath) => {
-    // Yalnız uygulamanın kendi kayıtlarındaki dosyalar gösterilebilir.
-    const known =
-      d.store.listHistory().some((h) => h.filePath === filePath) ||
-      d.queue.list().some((i) => i.filePath === filePath)
-    if (typeof filePath === 'string' && known) shell.showItemInFolder(filePath)
+  /** Yalnız uygulamanın kendi kayıtlarındaki dosyalar gösterilebilir/açılabilir. */
+  const isKnownFile = (p: unknown): p is string =>
+    typeof p === 'string' &&
+    (d.store.hasHistoryFile(p) || d.queue.list().some((i) => i.filePath === p))
+  handle(CH.historyShowInFolder, (_e, filePath) => {
+    if (isKnownFile(filePath)) shell.showItemInFolder(filePath)
+  })
+  handle(CH.historyOpenFile, async (_e, filePath) => {
+    if (!isKnownFile(filePath) || !MEDIA_EXT.test(extname(filePath))) return false
+    return (await shell.openPath(filePath)) === '' // '' = açıldı
   })
 
   // --- settings
-  ipcMain.handle(CH.settingsGet, () => d.store.getSettings())
-  ipcMain.handle(CH.settingsSet, (_e, patch) => {
+  handle(CH.settingsGet, () => d.store.getSettings())
+  handle(CH.settingsSet, (_e, patch) => {
     const next = d.store.setSettings(sanitizeSettingsPatch(patch))
     d.queue.kick() // eşzamanlı indirme sayısı artırıldıysa yeni indirmeler hemen başlasın
     return next
   })
-  ipcMain.handle(CH.settingsChooseDir, async () => {
+  handle(CH.settingsChooseDir, async () => {
     const options = { properties: ['openDirectory', 'createDirectory'] } as const
     const win = d.getWindow()
     const result = win
@@ -225,7 +286,7 @@ export function registerIpc(d: IpcDeps): void {
       : await dialog.showOpenDialog({ ...options, properties: [...options.properties] })
     return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
   })
-  ipcMain.handle(CH.settingsPreviewTemplate, async (_e, template) => {
+  handle(CH.settingsPreviewTemplate, async (_e, template) => {
     if (typeof template !== 'string' || template === '' || template.length > 500) return ''
     if (template.startsWith('-') || template.includes('\0')) return ''
     const dir = mkdtempSync(join(tmpdir(), 'vidra-tpl-'))

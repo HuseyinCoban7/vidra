@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   AnalyzeResult,
   DownloadRequest,
@@ -52,21 +52,31 @@ export function DownloadTab({
 
   useEffect(() => window.vidra.sniffer.onStreams(setStreams), [])
 
+  /** Artan sıra: iptal edilen ya da eskiyen analizin sonucu ekrana yazılmaz. */
+  const run = useRef(0)
+
   async function analyze(target = url.trim()): Promise<void> {
+    const id = ++run.current
     setBusy(true)
     setAnalysis(null)
     setAddError(null)
     try {
       const result = await window.vidra.analyze(target)
-      setAnalysis({ result, source: { kind: 'url', url: target } })
+      if (id === run.current) setAnalysis({ result, source: { kind: 'url', url: target } })
     } catch (err) {
-      setAnalysis({ result: failure(err), source: null })
+      if (id === run.current) setAnalysis({ result: failure(err), source: null })
     } finally {
-      setBusy(false)
+      if (id === run.current) setBusy(false)
     }
   }
 
-  function useSuggestion(): void {
+  function cancelAnalyze(): void {
+    run.current++
+    setBusy(false)
+    void window.vidra.cancelAnalyze()
+  }
+
+  function acceptSuggestion(): void {
     if (!suggestedUrl) return
     setUrl(suggestedUrl)
     onDismissSuggestion()
@@ -87,7 +97,7 @@ export function DownloadTab({
     if (recaptureId) onRecaptureDone()
   }
 
-  async function useStream(stream: SniffedStream): Promise<void> {
+  async function pickStream(stream: SniffedStream): Promise<void> {
     setBusyStream(stream.id)
     setAddError(null)
     try {
@@ -116,6 +126,9 @@ export function DownloadTab({
     setAddError(null)
     try {
       await window.vidra.queue.add(reqs)
+      // Kuyruğa eklendi: bağlantı kutusu ve seçenekler bir sonraki video için boşalır.
+      setUrl('')
+      setAnalysis(null)
       onQueued()
     } catch (err) {
       setAddError(String(err).replace(/^Error: (Error invoking remote method '[^']+': )?/, ''))
@@ -130,7 +143,7 @@ export function DownloadTab({
           streams={streams}
           recapture
           busyId={busyStream}
-          onUse={(s) => void useStream(s)}
+          onUse={(s) => void pickStream(s)}
           onClose={() => void closeSniffer()}
         />
       </div>
@@ -147,7 +160,7 @@ export function DownloadTab({
             <strong>{tr.clipboard.title}</strong>
             <div className="qmeta mono">{suggestedUrl}</div>
           </div>
-          <button className="btn btn-primary" onClick={useSuggestion}>
+          <button className="btn btn-primary" onClick={acceptSuggestion}>
             {tr.link.analyze}
           </button>
           <button className="btn btn-ghost" onClick={onDismissSuggestion}>
@@ -161,6 +174,7 @@ export function DownloadTab({
         busy={busy}
         onAnalyze={() => void analyze()}
         onSniff={() => void openSniffer()}
+        onCancel={cancelAnalyze}
       />
       {snifferOpen && (
         <SnifferPanel
@@ -168,7 +182,7 @@ export function DownloadTab({
           streams={streams}
           recapture={false}
           busyId={busyStream}
-          onUse={(s) => void useStream(s)}
+          onUse={(s) => void pickStream(s)}
           onClose={() => void closeSniffer()}
         />
       )}

@@ -3,13 +3,23 @@ import type {
   BinaryName,
   BinaryStatus,
   DownloadRequest,
-  HistoryEntry,
+  HistoryItem,
+  QueueDelta,
   QueueItem,
   Settings,
   SniffedStream
 } from './types'
 
 export type Unsubscribe = () => void
+
+/** Gömülü tarayıcı çubuğunun durumu. */
+export type SnifferNav = {
+  url: string
+  title: string
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+}
 
 /** Renderer'ın `window.vidra` üzerinden gördüğü tek yüzey. */
 export interface VidraApi {
@@ -23,6 +33,8 @@ export interface VidraApi {
     onUpdatesAvailable(cb: (s: BinaryStatus[]) => void): Unsubscribe
   }
   analyze(url: string): Promise<AnalyzeResult>
+  /** Süren analizi durdurur (yt-dlp süreci kapatılır). */
+  cancelAnalyze(): Promise<void>
   sniffer: {
     open(pageUrl: string): Promise<void>
     close(): Promise<void>
@@ -34,12 +46,20 @@ export interface VidraApi {
       rect: { x: number; y: number; width: number; height: number },
       visible: boolean
     ): Promise<void>
+    onNav(cb: (s: SnifferNav) => void): Unsubscribe
+    back(): Promise<void>
+    forward(): Promise<void>
+    reload(): Promise<void>
   }
   app: {
     /** Bildirime tıklanınca ana süreç hangi sekmenin açılacağını söyler. */
     onNavigate(cb: (tab: 'queue') => void): Unsubscribe
     /** Pencere odaklanınca panoda bir video bağlantısı varsa önerilir. */
     onClipboardUrl(cb: (url: string) => void): Unsubscribe
+    /** Vidra'nın daha yeni bir sürümü yayımlandıysa haber verir. */
+    onNewVersion(cb: (version: string) => void): Unsubscribe
+    /** GitHub'daki son sürüm sayfasını tarayıcıda açar. */
+    openReleasePage(): Promise<void>
   }
   queue: {
     list(): Promise<QueueItem[]>
@@ -49,10 +69,17 @@ export interface VidraApi {
     retry(id: string): Promise<void>
     remove(id: string): Promise<void>
     recapture(id: string): Promise<void>
-    onChanged(cb: (items: QueueItem[]) => void): Unsubscribe
+    pauseAll(): Promise<void>
+    resumeAll(): Promise<void>
+    /** Tamamlanan ve zaten indirilmiş öğeleri listeden kaldırır; dosyalara dokunmaz. */
+    clearFinished(): Promise<void>
+    onChanged(cb: (delta: QueueDelta) => void): Unsubscribe
   }
   history: {
-    list(): Promise<HistoryEntry[]>
+    list(): Promise<HistoryItem[]>
+    remove(id: string): Promise<void>
+    /** Dosyayı varsayılan oynatıcıda açar; açılamazsa false. */
+    openFile(filePath: string): Promise<boolean>
     showInFolder(filePath: string): Promise<void>
     /** alsoArchive: yt-dlp indirme kaydını da sıfırla (aynı videolar yeniden indirilebilsin). */
     clear(alsoArchive: boolean): Promise<void>
@@ -72,12 +99,19 @@ export const CH = {
   binariesInstallProgress: 'binaries:installProgress',
   binariesUpdatesAvailable: 'binaries:updatesAvailable',
   analyze: 'analyze',
+  analyzeCancel: 'analyze:cancel',
   snifferOpen: 'sniffer:open',
   snifferClose: 'sniffer:close',
   snifferStreams: 'sniffer:streams',
   snifferAnalyzeStream: 'sniffer:analyzeStream',
   snifferUseForItem: 'sniffer:useForItem',
   snifferSetBounds: 'sniffer:setBounds',
+  snifferNav: 'sniffer:nav',
+  snifferBack: 'sniffer:back',
+  snifferForward: 'sniffer:forward',
+  snifferReload: 'sniffer:reload',
+  appNewVersion: 'app:newVersion',
+  appOpenReleasePage: 'app:openReleasePage',
   appNavigate: 'app:navigate',
   appClipboardUrl: 'app:clipboardUrl',
   queueList: 'queue:list',
@@ -87,8 +121,13 @@ export const CH = {
   queueRetry: 'queue:retry',
   queueRemove: 'queue:remove',
   queueRecapture: 'queue:recapture',
+  queuePauseAll: 'queue:pauseAll',
+  queueResumeAll: 'queue:resumeAll',
+  queueClearFinished: 'queue:clearFinished',
   queueChanged: 'queue:changed',
   historyList: 'history:list',
+  historyRemove: 'history:remove',
+  historyOpenFile: 'history:openFile',
   historyShowInFolder: 'history:showInFolder',
   historyClear: 'history:clear',
   settingsGet: 'settings:get',

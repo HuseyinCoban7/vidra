@@ -33,7 +33,8 @@ export type PlaylistEntry = {
   index: number
   /** yt-dlp video kimliği: indirirken beklenen video ile gelen aynı mı diye doğrulanır. */
   id: string | null
-  url: string
+  /** Videonun kendi adresi; doğrudan indirilemiyorsa null (liste adresi ve sırasıyla indirilir). */
+  url: string | null
   title: string
   durationSec: number | null
 }
@@ -48,7 +49,15 @@ export type AnalyzeError = { kind: 'error'; code: ErrorCode; message: string }
 export type AnalyzeResult = MediaInfo | PlaylistInfo | AnalyzeError
 
 export type Source =
-  | { kind: 'url'; url: string; playlistIndex?: number; expectId?: string }
+  | {
+      kind: 'url'
+      url: string
+      /** `url` listenin adresi: bu sıradaki video iner, expectId ile doğrulanır. */
+      playlistIndex?: number
+      expectId?: string
+      /** `url` videonun kendi adresi: liste adı ve sırası yalnız dosya adı şablonu içindir. */
+      playlist?: { title: string; index: number }
+    }
   | { kind: 'sniffed'; streamId: string; url: string; pageUrl: string }
 export type DownloadRequest = {
   source: Source
@@ -81,8 +90,12 @@ export type QueueItem = {
   progress: Progress | null
   error: { code: ErrorCode; message: string } | null
   filePath: string | null
+  /** İnecek dosyanın yolu (uzantı değişebilir): kaldırınca yarım dosyaları bulmak için. */
+  destPath?: string | null
   createdAt: number
 }
+/** Kuyruktaki değişiklik: yalnız değişen öğeler gönderilir (uzun listede her seferinde tümü değil). */
+export type QueueDelta = { items: QueueItem[]; removed: string[] }
 export type HistoryEntry = {
   id: string
   title: string
@@ -92,6 +105,8 @@ export type HistoryEntry = {
   urlHash: string
   finishedAt: number
 }
+/** Arayüze giden kayıt: `missing` dosyanın artık yerinde olmadığını söyler. */
+export type HistoryItem = HistoryEntry & { missing: boolean }
 export type Settings = {
   outputDir: string
   container: 'mkv' | 'mp4'

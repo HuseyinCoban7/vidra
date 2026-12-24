@@ -37,6 +37,7 @@ export const tr = {
     placeholder: 'https://… video bağlantısını buraya yapıştır',
     analyze: 'Analiz et',
     analyzing: 'Analiz ediliyor…',
+    cancel: 'İptal',
     sniff: 'Sayfada ara',
     hint: 'YouTube, Instagram, X, Vimeo ve yt-dlp’nin tanıdığı yüzlerce site. Tanınmayan bir sayfada “Sayfada ara” videonun akışını yakalar.'
   },
@@ -55,6 +56,17 @@ export const tr = {
       'Bu indirmenin akışı yeniden yakalanmalı. Aşağıdaki sayfada videoyu oynat, sonra akışı seç.',
     empty: 'Henüz akış yakalanmadı…',
     viewLabel: 'Sayfa',
+    back: 'Geri',
+    forward: 'İleri',
+    reload: 'Yenile',
+    expand: 'Büyüt',
+    shrink: 'Küçült',
+    scanning: 'Taranıyor',
+    foundCount: (n: number) => `${n} akış bulundu`,
+    loading: 'Sayfa yükleniyor…',
+    pickHint: 'Videonun akışını seç; kaliteler bir sonraki adımda listelenir.',
+    stream: 'akış',
+    checking: 'İnceleniyor…',
     found: 'Yakalanan akışlar',
     use: 'Bu akışı kullan',
     attach: 'Bu indirmeye bağla',
@@ -104,11 +116,22 @@ export const tr = {
     retry: 'Yeniden dene',
     redownload: 'Yine de indir',
     remove: 'Kuyruktan kaldır',
+    removeUnfinished: 'Kuyruktan kaldır (yarım dosyası silinir)',
+    pauseAll: 'Tümünü duraklat',
+    resumeAll: 'Tümünü sürdür',
+    clearFinished: 'Tamamlananları temizle',
+    open: 'Aç',
+    openFailed: 'Dosya açılamadı. Taşınmış ya da silinmiş olabilir.',
     recapture: 'Yeniden yakala',
     showInFolder: 'Klasörde göster'
   },
   history: {
     empty: 'Henüz tamamlanan indirme yok.',
+    count: (n: number) => `${n} kayıt`,
+    search: 'Geçmişte ara',
+    noMatch: 'Aramana uyan kayıt yok.',
+    missing: 'Dosya yerinde değil',
+    remove: 'Geçmişten sil (dosya kalır)',
     showInFolder: 'Klasörde göster',
     clear: 'Geçmişi temizle',
     confirmTitle: 'Geçmiş silinsin mi?',
@@ -132,7 +155,7 @@ export const tr = {
     concurrency: 'Aynı anda indirme',
     background: 'Kapatınca arka planda indirmeye devam et',
     backgroundHint:
-      'İndirme sürerken çarpıya basılırsa Vidra tepside çalışır; bitince bildirim gelir.',
+      'İndirme sürerken çarpıya basılırsa Vidra tepside çalışır; bitince bildirim gelir ve kendiliğinden kapanır.',
     clipboardSuggest: 'Panodaki bağlantıyı öner',
     clipboardHint: 'Vidra’ya geçtiğinde panoda bir video bağlantısı varsa analiz etmeyi önerir.',
     speedBoost: 'Çok bağlantılı indirme (aria2c)',
@@ -154,6 +177,12 @@ export const tr = {
     update: 'Güncelle',
     upToDate: 'Güncel'
   },
-  update: { available: 'Yeni sürüm hazır', update: 'Güncelle', dismiss: 'Kapat' },
+  update: {
+    available: 'Yeni sürüm hazır',
+    update: 'Güncelle',
+    dismiss: 'Kapat',
+    app: (v: string) => `Vidra ${v} yayımlandı.`,
+    openPage: 'Sürüm sayfasını aç'
+  },
   clipboard: { title: 'Panoda bir video bağlantısı var', dismiss: 'Yoksay' }
 }

@@ -11,6 +11,8 @@ export default defineConfig({
         '@renderer': resolve('src/renderer/src')
       }
     },
+    // Küçük fontlar data: adresi olarak gömülmesin: CSP (default-src 'self') onları engeller.
+    build: { assetsInlineLimit: 0 },
     plugins: [react()]
   }
 })

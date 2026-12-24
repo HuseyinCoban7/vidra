@@ -327,3 +327,66 @@ test('hasActive reports running or queued work', () => {
   q.add(req(1))
   expect(q.hasActive()).toBe(true)
 })
+
+test('adding a large playlist is one quick step and announces only the changed ids', () => {
+  const q = make({ now: undefined, newId: undefined })
+  const seen: string[] = []
+  q.on('changed', (id: string) => seen.push(id))
+  const t0 = performance.now()
+  const added = q.addMany(Array.from({ length: 5000 }, (_, i) => ({ req: req(i) })))
+  expect(performance.now() - t0).toBeLessThan(2000)
+  expect(store.listQueue()).toHaveLength(5000)
+  expect(new Set(seen).size).toBe(5000)
+  seen.length = 0
+  runs[0].emit('VIDRA_PROGRESS {"status":"downloading","downloaded_bytes":1,"total_bytes":2}')
+  expect(seen).toEqual([added[0].id])
+})
+
+test('pause all stops everything without starting the next one; resume all continues', async () => {
+  const q = make()
+  for (let i = 0; i < 4; i++) q.add(req(i))
+  const p = q.pauseAll()
+  await flush()
+  runs[0].exit(1)
+  runs[1].exit(1)
+  await p
+  expect(runs).toHaveLength(2)
+  expect(q.list().every((i) => i.status === 'paused')).toBe(true)
+  q.resumeAll()
+  expect(runs).toHaveLength(4)
+})
+
+test('clear finished keeps unfinished items and history', async () => {
+  const q = make()
+  q.add(req(1))
+  q.add(req(2))
+  runs[0].emit('VIDRA_FILE "D:\\\\a.mkv"')
+  runs[0].exit(0)
+  await flush()
+  q.clearFinished()
+  expect(q.list().map((i) => i.request.title)).toEqual(['v2'])
+  expect(store.listQueue()).toHaveLength(1)
+  expect(store.listHistory()).toHaveLength(1)
+})
+
+test('removing an unfinished item deletes its partial files, a finished or shared one does not', async () => {
+  const cleaned: string[] = []
+  const q = make({ cleanup: async (p) => void cleaned.push(p) })
+  const [a, b, c] = [q.add(req(1)), q.add(req(2)), q.add(req(3))]
+  runs[0].emit('VIDRA_DEST "D:\\\\a.mp4"')
+  runs[1].emit('VIDRA_DEST "D:\\\\a.webm"')
+  let p = q.remove(a.id)
+  runs[0].exit(1)
+  await p
+  expect(cleaned).toEqual([]) // b aynı ada iniyor
+  p = q.remove(b.id)
+  runs[1].exit(1)
+  await p
+  expect(cleaned).toEqual(['D:\\a.webm'])
+  runs[2].emit('VIDRA_DEST "D:\\\\c.mp4"')
+  runs[2].emit('VIDRA_FILE "D:\\\\c.mkv"')
+  runs[2].exit(0)
+  await flush()
+  await q.remove(c.id)
+  expect(cleaned).toHaveLength(1)
+})

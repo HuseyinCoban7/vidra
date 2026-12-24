@@ -87,6 +87,18 @@ function source(v: unknown): Source {
       }
       out.expectId = v.expectId
     }
+    if (v.playlist !== undefined) {
+      const p = v.playlist
+      if (
+        !isObj(p) ||
+        typeof p.title !== 'string' ||
+        !Number.isInteger(p.index) ||
+        (p.index as number) < 1
+      ) {
+        throw new Error('Geçersiz liste bilgisi')
+      }
+      out.playlist = { title: p.title.slice(0, 300), index: p.index as number }
+    }
     return out
   }
   if (v.kind === 'sniffed') {
@@ -115,6 +127,8 @@ export function sanitizeRequest(v: unknown): DownloadRequest {
     maxHeight = v.maxHeight as number
   }
   if (typeof v.title !== 'string') throw new Error('Geçersiz başlık')
+  // Klasörü ve dosya adı şablonunu ana süreç ayarlardan belirler; arayüzden kabul edilmez.
+  if (v.outputDir !== '' || v.template !== '') throw new Error('Geçersiz istek')
   return {
     source: source(v.source),
     title: v.title.slice(0, 300),
@@ -126,8 +140,8 @@ export function sanitizeRequest(v: unknown): DownloadRequest {
     audioFormat: oneOf(v.audioFormat, ['mp3', 'm4a'], 'ses biçimi'),
     subtitleLangs: langs(v.subtitleLangs),
     autoSubs: bool(v.autoSubs, 'otomatik altyazı'),
-    outputDir: dirOrEmpty(v.outputDir),
-    template: textOrEmpty(v.template, 'şablon')
+    outputDir: '',
+    template: ''
   }
 }
 

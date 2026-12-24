@@ -5,6 +5,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { CH } from '../shared/ipc'
 import type { QueueStatus, Settings } from '../shared/types'
+import { findNewVersion } from './appUpdate'
 import { Analyzer } from './analyzer'
 import { BinaryManager } from './binaries/manager'
 import { pickClipboardUrl } from './clipboard'
@@ -22,6 +23,8 @@ let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 /** before-quit geldi mi: true iken pencere kapatma isteği tepsiye saklanmaz, uygulama gerçekten kapanır. */
 let quitting = false
+/** Çarpıya basıldı ama indirmeler tepside sürüyor: bitince uygulama kendiliğinden kapanır. */
+let closedToTray = false
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -61,6 +64,7 @@ function createWindow(): BrowserWindow {
 
 function showWindow(): void {
   if (!mainWindow) return
+  closedToTray = false
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
@@ -114,11 +118,16 @@ async function start(): Promise<void> {
     speedBoost: true,
     connections: 8,
     backgroundDownloads: true,
-    clipboardSuggest: true
+    // Kullanıcı isteği: kopyalanan bağlantı arayüzde görünmesin. Ayarlar'dan açılabilir.
+    clipboardSuggest: false
   }
   const store = new Store(paths.db, defaults)
   const binaries = new BinaryManager(paths.bin)
-  const analyzer = new Analyzer({ ytdlp: binaries.paths.ytdlp, denoPath: binaries.paths.deno })
+  // Kuyruk başlamadan: eski yt-dlp sürümü hâlâ kullanımdayken silinmesin.
+  await binaries
+    .removeStale()
+    .catch((err) => console.warn('[binaries] eski sürümler temizlenemedi:', err))
+  const analyzer = new Analyzer({ paths: binaries.paths })
   const queue = new DownloadQueue({
     store,
     run: (args) => runProcess(binaries.paths.ytdlp, args),
@@ -141,8 +150,11 @@ async function start(): Promise<void> {
   })
   queue.restore()
 
-  const blocker = await loadBlocker(join(app.getAppPath(), 'resources', 'adblock.bin'))
-  const sniffer = new Sniffer(blocker, () => mainWindow)
+  // 6,5 MB'lık filtre motoru açılışı bekletmesin: sayfa görünümü ilk açıldığında yüklenir.
+  const sniffer = new Sniffer(
+    () => loadBlocker(join(app.getAppPath(), 'resources', 'adblock.bin')),
+    () => mainWindow
+  )
 
   const deps: IpcDeps = {
     getWindow: () => mainWindow,
@@ -161,15 +173,30 @@ async function start(): Promise<void> {
 
   // Bildirim: pencere gizli ya da arka plandayken biten/başarısız olan indirmeler.
   const lastStatus = new Map<string, QueueStatus>()
-  queue.on('changed', (items) => {
-    const { done, failed } = detectFinished(lastStatus, items)
+  detectFinished(lastStatus, queue.list()) // açılışta geri yüklenenlerin ilk durumu
+  const quitWhenDone = (): void => {
+    if (closedToTray && !queue.hasActive()) app.quit()
+  }
+  queue.on('changed', (id: string) => {
+    // Kısa bekleme: son bildirim gösterilsin, bu arada pencere açılırsa vazgeçilsin.
+    if (closedToTray && !queue.hasActive()) setTimeout(quitWhenDone, 5000)
+    const item = queue.get(id)
+    if (!item) {
+      lastStatus.delete(id)
+      return
+    }
+    const { done, failed } = detectFinished(lastStatus, [item])
     if (mainWindow?.isVisible() && mainWindow.isFocused()) return
     const openQueue = (): void => {
       showWindow()
       send(CH.appNavigate, 'queue')
     }
-    for (const it of done) notify('İndirme tamamlandı', it.request.title, openQueue)
-    for (const it of failed) notify('İndirme başarısız', it.request.title, openQueue)
+    for (const it of done) {
+      notify('İndirme tamamlandı', it.request.title, openQueue)
+    }
+    for (const it of failed) {
+      notify('İndirme başarısız', it.request.title, openQueue)
+    }
   })
 
   // Çarpı: indirme sürüyorsa ve ayar açıksa pencere tepsiye saklanır, indirmeler devam eder.
@@ -179,11 +206,12 @@ async function start(): Promise<void> {
     e.preventDefault()
     sniffer.close()
     win.hide()
+    closedToTray = true
     if (!toldAboutTray) {
       toldAboutTray = true
       notify(
         'Vidra arka planda çalışıyor',
-        'İndirmeler sürüyor. Açmak ya da çıkmak için görev çubuğundaki tepsi simgesini kullan.',
+        'İndirmeler bitince kapanacak. Açmak ya da çıkmak için görev çubuğundaki tepsi simgesini kullan.',
         showWindow
       )
     }
@@ -207,6 +235,11 @@ async function start(): Promise<void> {
       notifyOutdated(deps).catch((err) =>
         console.warn('[binaries] güncelleme denetimi başarısız:', err)
       )
+      // Geliştirme ortamında sürüm numarası Electron'unkidir; yalnız paketlenmiş uygulamada sorulur.
+      if (!app.isPackaged) return
+      findNewVersion(app.getVersion())
+        .then((version) => version && send(CH.appNewVersion, version))
+        .catch((err) => console.warn('[app] sürüm denetimi başarısız:', err))
     }, 1500)
   })
 

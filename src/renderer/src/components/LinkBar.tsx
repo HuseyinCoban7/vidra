@@ -7,11 +7,19 @@ type Props = {
   busy: boolean
   onAnalyze: () => void
   onSniff: () => void
+  onCancel: () => void
 }
 
-export const isHttpUrl = (v: string): boolean => /^https?:\/\/\S+$/i.test(v.trim())
+const isHttpUrl = (v: string): boolean => /^https?:\/\/\S+$/i.test(v.trim())
 
-export function LinkBar({ url, onUrl, busy, onAnalyze, onSniff }: Props): React.JSX.Element {
+export function LinkBar({
+  url,
+  onUrl,
+  busy,
+  onAnalyze,
+  onSniff,
+  onCancel
+}: Props): React.JSX.Element {
   const valid = isHttpUrl(url)
   return (
     <>
@@ -36,6 +44,11 @@ export function LinkBar({ url, onUrl, busy, onAnalyze, onSniff }: Props): React.
           <IconRadar size={17} />
           {tr.link.sniff}
         </button>
+        {busy && (
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+            {tr.link.cancel}
+          </button>
+        )}
         <button type="submit" className="btn btn-primary" disabled={!valid || busy}>
           {busy ? tr.link.analyzing : tr.link.analyze}
         </button>

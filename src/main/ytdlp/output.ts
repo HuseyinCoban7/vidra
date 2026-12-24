@@ -1,7 +1,10 @@
 import type { ErrorCode, Progress } from '../../shared/types'
-import { FILE_PREFIX, PROGRESS_PREFIX } from './args'
+import { DEST_PREFIX, FILE_PREFIX, PROGRESS_PREFIX } from './args'
 
-export type OutputEvent = { type: 'progress'; progress: Progress } | { type: 'file'; path: string }
+export type OutputEvent =
+  | { type: 'progress'; progress: Progress }
+  /** file: biten dosya; dest: indirme başlarken belirlenen yol. */
+  | { type: 'file' | 'dest'; path: string }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
@@ -27,6 +30,15 @@ function etaSeconds(text: string | undefined): number | null {
 const ARIA2_READOUT =
   /\[#\w+ ([\d.]+)(B|KiB|MiB|GiB|TiB)\/([\d.]+)(B|KiB|MiB|GiB|TiB)\((\d+)%\)(?: CN:\d+)? DL:([\d.]+)(B|KiB|MiB|GiB|TiB)(?: ETA:(\w+))?\]/
 
+function pathEvent(type: 'file' | 'dest', json: string): OutputEvent | null {
+  try {
+    const path: unknown = JSON.parse(json)
+    return typeof path === 'string' && path !== '' ? { type, path } : null
+  } catch {
+    return null
+  }
+}
+
 export function parseOutputLine(line: string): OutputEvent | null {
   const aria = ARIA2_READOUT.exec(line)
   if (aria) {
@@ -42,14 +54,8 @@ export function parseOutputLine(line: string): OutputEvent | null {
       }
     }
   }
-  if (line.startsWith(FILE_PREFIX)) {
-    try {
-      const path: unknown = JSON.parse(line.slice(FILE_PREFIX.length))
-      return typeof path === 'string' && path !== '' ? { type: 'file', path } : null
-    } catch {
-      return null
-    }
-  }
+  if (line.startsWith(FILE_PREFIX)) return pathEvent('file', line.slice(FILE_PREFIX.length))
+  if (line.startsWith(DEST_PREFIX)) return pathEvent('dest', line.slice(DEST_PREFIX.length))
   if (!line.startsWith(PROGRESS_PREFIX)) return null
 
   let p: Record<string, unknown>

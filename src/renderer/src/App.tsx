@@ -2,12 +2,20 @@ import { useCallback, useEffect, useState } from 'react'
 import type { BinaryStatus, QueueItem, Settings } from '../../shared/types'
 import { DownloadTab } from './components/DownloadTab'
 import { HistoryView } from './components/HistoryView'
-import { IconDownload, IconHistory, IconQueue, IconSettings, Logo } from './components/Icons'
+import {
+  IconClose,
+  IconDownload,
+  IconHistory,
+  IconQueue,
+  IconSettings,
+  Logo
+} from './components/Icons'
 import { QueueView } from './components/QueueView'
 import { SettingsView } from './components/SettingsView'
 import { SetupScreen } from './components/SetupScreen'
 import { UpdateBanner } from './components/UpdateBanner'
 import { tr } from './i18n/tr'
+import { applyDelta } from './queueState'
 
 type Tab = 'download' | 'queue' | 'history' | 'settings'
 const NAV: { id: Tab; icon: (p: { size?: number }) => React.JSX.Element }[] = [
@@ -25,22 +33,33 @@ function App(): React.JSX.Element {
   const [tab, setTab] = useState<Tab>('download')
   const [recaptureId, setRecaptureId] = useState<string | null>(null)
   const [suggestedUrl, setSuggestedUrl] = useState<string | null>(null)
+  const [newVersion, setNewVersion] = useState<string | null>(null)
 
   const refreshBinaries = useCallback(() => {
     void window.vidra.binaries.status().then(setBinaries)
+  }, [])
+
+  const recapture = useCallback((id: string) => {
+    void window.vidra.queue.recapture(id)
+    setRecaptureId(id)
+    setTab('download')
   }, [])
 
   useEffect(() => {
     refreshBinaries()
     void window.vidra.settings.get().then(setSettings)
     void window.vidra.queue.list().then(setQueue)
-    const offQueue = window.vidra.queue.onChanged(setQueue)
+    const offQueue = window.vidra.queue.onChanged((delta) =>
+      setQueue((prev) => applyDelta(prev, delta))
+    )
     const offUpdates = window.vidra.binaries.onUpdatesAvailable(setUpdates)
+    const offVersion = window.vidra.app.onNewVersion(setNewVersion)
     const offNavigate = window.vidra.app.onNavigate((t) => setTab(t))
     const offClipboard = window.vidra.app.onClipboardUrl(setSuggestedUrl)
     return () => {
       offQueue()
       offUpdates()
+      offVersion()
       offNavigate()
       offClipboard()
     }
@@ -61,12 +80,6 @@ function App(): React.JSX.Element {
     : settings.speedBoost
       ? tr.rail.boostOn
       : tr.rail.boostOff
-
-  function recapture(id: string): void {
-    void window.vidra.queue.recapture(id)
-    setRecaptureId(id)
-    setTab('download')
-  }
 
   const subtitle: Record<Tab, string> = {
     download: tr.pages.download,
@@ -103,6 +116,22 @@ function App(): React.JSX.Element {
       </aside>
 
       <main className="main">
+        {newVersion && (
+          <div className="banner" role="status">
+            <span className="grow">{tr.update.app(newVersion)}</span>
+            <button className="btn" onClick={() => void window.vidra.app.openReleasePage()}>
+              {tr.update.openPage}
+            </button>
+            <button
+              className="icon-btn"
+              style={{ color: 'inherit' }}
+              title={tr.update.dismiss}
+              onClick={() => setNewVersion(null)}
+            >
+              <IconClose size={17} />
+            </button>
+          </div>
+        )}
         <UpdateBanner
           updates={updates}
           onInstalled={() => {

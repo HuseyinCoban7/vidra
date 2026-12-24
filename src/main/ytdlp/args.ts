@@ -3,6 +3,7 @@ import type { DownloadRequest, Settings } from '../../shared/types'
 
 export const PROGRESS_PREFIX = 'VIDRA_PROGRESS '
 export const FILE_PREFIX = 'VIDRA_FILE '
+export const DEST_PREFIX = 'VIDRA_DEST '
 
 export { TEMPLATES }
 
@@ -45,6 +46,20 @@ export function pickFreeName(base: string, existing: string[]): string {
   let name = base
   for (let i = 2; taken(name.toLowerCase()); i++) name = `${base} (${i})`
   return name
+}
+
+/**
+ * Sabit bir değeri yt-dlp alanına yazar (--parse-metadata FROM:TO). Baştaki "vidra " sözcüğü, değerin
+ * alan adı sanılmasını önler (tek sözcüklük bir liste adı yoksa alan olarak okunurdu).
+ */
+function metadataArgs(field: string, value: string): string[] {
+  const literal = value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\\x00-\x1f]+/g, ' ')
+    .trim()
+    .replace(/%/g, '%%')
+    .replace(/:/g, '\\:')
+  return literal ? ['--parse-metadata', `vidra ${literal}:vidra (?P<${field}>.+)`] : []
 }
 
 function headerArgs(headers?: Headers): string[] {
@@ -99,6 +114,8 @@ export function buildDownloadArgs(
     // %(…)j: JSON (ASCII-kaçışlı). yt-dlp.exe PYTHONUTF8'i yok sayıp stdout'a cp1254 yazar;
     // ham yol Türkçe karakterlerde bozulur.
     `after_move:${FILE_PREFIX}%(filepath)j`,
+    '--print',
+    `before_dl:${DEST_PREFIX}%(filename)j`,
     '--ffmpeg-location',
     ctx.ffmpegDir,
     '--js-runtimes',
@@ -129,7 +146,9 @@ export function buildDownloadArgs(
       '--downloader',
       ctx.aria2c,
       '--downloader-args',
-      `aria2c:-x ${connections} -s ${connections} -k 1M --file-allocation=none --summary-interval=0 --console-log-level=warn`
+      // --disable-ipv6: aria2c IPv6 yolu olmayan ağlarda (çoğu ev ağı) IPv4'e düşmüyor ve
+      // "unreachable network" ile 1 koduyla çıkıyordu (download.blender.org üzerinde ölçüldü).
+      `aria2c:-x ${connections} -s ${connections} -k 1M --disable-ipv6=true --file-allocation=none --summary-interval=0 --console-log-level=warn`
     )
   }
 
@@ -137,6 +156,12 @@ export function buildDownloadArgs(
     if (!ctx.noArchive) a.push('--download-archive', ctx.archivePath)
     if (req.source.playlistIndex !== undefined) {
       a.push('--playlist-items', String(req.source.playlistIndex))
+    }
+    if (req.source.playlist) {
+      // Videonun kendi adresi: liste her bölümde yeniden çekilmez. Adres "&list=" taşısa da tek video iner.
+      a.push('--no-playlist')
+      a.push(...metadataArgs('playlist_title', req.source.playlist.title))
+      a.push(...metadataArgs('playlist_index', String(req.source.playlist.index)))
     }
   }
   a.push(...headerArgs(ctx.headers))

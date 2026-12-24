@@ -32,11 +32,6 @@ test('playlist entries numbered with fallback title', () => {
   const r = parseInfoJson(playlist, 'u') as PlaylistInfo
   expect(r.kind).toBe('playlist')
   expect(r.entries.map((e) => e.index)).toEqual([1, 2, 3])
-  expect(r.entries.map((e) => e.url)).toEqual([
-    'https://example.com/1',
-    'https://example.com/2',
-    'https://example.com/3'
-  ])
   expect(r.entries[2].title).toBe('#3')
 })
 
@@ -108,4 +103,22 @@ test('a channel root (a list of tab playlists) resolves to its Videos tab', () =
     [1, 'v1'],
     [2, 'v2']
   ])
+})
+
+test('only plain video links are downloaded by their own address', () => {
+  const r = parseInfoJson(
+    {
+      _type: 'playlist',
+      title: 'P',
+      entries: [
+        { _type: 'url', ie_key: 'Youtube', id: 'a', url: 'https://x/a' },
+        { _type: 'url', ie_key: 'YoutubeTab', id: 'b', url: 'https://x/list' },
+        { _type: 'url_transparent', id: 'c', url: 'https://x/c' },
+        { _type: 'url', ie_key: 'Some', id: 'd', url: 'some:123' },
+        { id: 'e', url: 'https://cdn/e.mp4' }
+      ]
+    },
+    'u'
+  ) as PlaylistInfo
+  expect(r.entries.map((e) => e.url)).toEqual(['https://x/a', null, null, null, null])
 })

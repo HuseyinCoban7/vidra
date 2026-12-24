@@ -47,9 +47,9 @@ test('accepts a sniffed source and a playlist index', () => {
   expect(sanitizeRequest(pl).source).toEqual(pl.source)
 })
 
-test('rejects relative output dir but allows absolute and empty', () => {
-  expect(() => sanitizeRequest({ ...valid, outputDir: 'rel' })).toThrow()
-  expect(sanitizeRequest({ ...valid, outputDir: 'D:\\Videos' }).outputDir).toBe('D:\\Videos')
+test('rejects an output dir or template chosen by the renderer', () => {
+  expect(() => sanitizeRequest({ ...valid, outputDir: 'D:\\Videos' })).toThrow()
+  expect(() => sanitizeRequest({ ...valid, template: 'C:/x.%(ext)s' })).toThrow()
 })
 
 test.each([
@@ -124,4 +124,12 @@ test('settings patch accepts background and clipboard switches', () => {
     clipboardSuggest: true
   })
   expect(() => sanitizeSettingsPatch({ clipboardSuggest: 1 })).toThrow()
+})
+
+test('playlist name and number are validated', () => {
+  const src = { kind: 'url', url: 'https://x/v', playlist: { title: 'P', index: 2 } }
+  expect(sanitizeRequest({ ...valid, source: src }).source).toEqual(src)
+  for (const playlist of [{ title: 'P', index: 0 }, { title: 1, index: 1 }, 'x']) {
+    expect(() => sanitizeRequest({ ...valid, source: { ...src, playlist } })).toThrow()
+  }
 })

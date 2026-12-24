@@ -72,7 +72,7 @@ export function runProcess(exe: string, args: string[]): RunHandle {
 export function runCollect(
   exe: string,
   args: string[],
-  opts: { timeoutMs?: number } = {}
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawnQuiet(exe, args)
@@ -83,19 +83,22 @@ export function runCollect(
       if (settled) return
       settled = true
       clearTimeout(timer)
+      opts.signal?.removeEventListener('abort', onAbort)
       resolve(r)
     }
+    const stop = (reason: string): void => {
+      child.kill()
+      if (child.pid !== undefined) void killTree(child.pid)
+      finish({ code: null, stdout, stderr: `${stderr}ERROR: ${reason}` })
+    }
+    const onAbort = (): void => stop('Analysis cancelled')
+    opts.signal?.addEventListener('abort', onAbort, { once: true })
     // Takılan bir analiz arayüzü sonsuza kadar "Analiz ediliyor…"da bırakmasın.
     const timer = opts.timeoutMs
-      ? setTimeout(() => {
-          child.kill()
-          if (child.pid !== undefined) void killTree(child.pid)
-          finish({
-            code: null,
-            stdout,
-            stderr: `${stderr}ERROR: Analysis timed out after ${Math.round(opts.timeoutMs! / 1000)}s`
-          })
-        }, opts.timeoutMs)
+      ? setTimeout(
+          () => stop(`Analysis timed out after ${Math.round(opts.timeoutMs! / 1000)}s`),
+          opts.timeoutMs
+        )
       : undefined
     child.stdout?.setEncoding('utf8').on('data', (c: string) => (stdout += c))
     child.stderr?.setEncoding('utf8').on('data', (c: string) => (stderr += c))

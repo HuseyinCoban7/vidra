@@ -1,18 +1,18 @@
 # Vidra
 
-Yalnızca kişisel kullanım için, kendi Windows bilgisayarında çalışan video indirici. Bir bağlantı yapıştırırsınız, sitenin sunduğu görüntü/ses kalitelerini ve altyazıları görürsünüz, seçip indirirsiniz. Tek video ve oynatma listesi desteklenir.
+Windows için kişisel video indirici. Bir bağlantı yapıştırırsınız, sitenin sunduğu görüntü/ses kalitelerini ve altyazıları görürsünüz, seçip indirirsiniz. Tek video ve oynatma listesi desteklenir.
 
-Tasarım: [docs/superpowers/specs/2026-11-23-video-downloader-design.md](docs/superpowers/specs/2026-11-23-video-downloader-design.md) · Uygulama planı: [docs/superpowers/plans/2026-11-23-vidra.md](docs/superpowers/plans/2026-11-23-vidra.md)
+**İndir:** [Releases](../../releases/latest) sayfasındaki `Vidra-Setup-<sürüm>.exe` dosyasını indirip çalıştırın.
 
 ## Ne yapar
 
-- Birçok siteyi `yt-dlp` ile çözer (sosyal medya, video siteleri, +18 siteler, DRM'siz film/dizi siteleri).
+- `yt-dlp`'nin desteklediği yüzlerce siteyle çalışır (YouTube, Instagram, X, Vimeo, Twitch, Dailymotion ve diğerleri).
 - `yt-dlp` tanımayan sitelerde **Sayfada ara** ile sayfa uygulamanın içinde, izole bir görünümde açılır; sayfanın yüklediği `.m3u8` / `.mpd` / video akışını yakalar. Hiçbir siteye özel kural içermez.
 - Altyazıyı videoya **gömülü iz** olarak ekler (MKV/MP4). Görüntü/ses yeniden kodlanmaz (`-c copy`), senkron kaymaz.
-- Kuyruk: eşzamanlı indirme sayısı, duraklat/devam, yarıda kalanı sürdürme, aynı videoyu tekrar indirmeme.
+- Kuyruk: eşzamanlı indirme sayısı, duraklat/devam, yarıda kalanı sürdürme, aynı videoyu tekrar indirmeme, tümünü duraklat/sürdür. Yarım kalan bir indirme kuyruktan kaldırılınca yarım dosyası da silinir.
 - Sadece ses (MP3/M4A), dosya adı şablonu (ör. `Dizi - S01E03 - Bölüm Adı`).
 - **Hızlı indirme:** isteğe bağlı `aria2c` ile dosya birden çok bağlantıyla iner (IDM gibi); HLS/DASH parçaları paralel iner. Bağlantı sayısı Ayarlar → Hız'dan (1–16, varsayılan 8). Sunucu bağlantı başına hız sınırlıyorsa ölçülen fark ~4 kat (12,6 MB: 62 sn → 14 sn). Hız sınırı konmaz.
-- Geçmişi temizleme; istenirse indirme kaydı da sıfırlanır (aynı videolar yeniden indirilebilir).
+- Geçmişte arama, dosyayı açma, tek kayıt silme ya da tümünü temizleme; istenirse indirme kaydı da sıfırlanır (aynı videolar yeniden indirilebilir).
 
 ## Ne yapmaz
 
@@ -24,8 +24,8 @@ Hangi siteden ne indirdiğiniz ve içeriğin telif durumu sizin sorumluluğunuzd
 
 ## Kurulum
 
-1. `dist\Vidra-Setup-<sürüm>.exe` dosyasını çalıştırın (yönetici izni gerekmez). Başlat menüsünde **Vidra** görünür; görev çubuğuna sabitleyebilirsiniz.
-2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir.
+1. [Releases](../../releases/latest) sayfasından `Vidra-Setup-<sürüm>.exe` dosyasını indirip çalıştırın (yönetici izni gerekmez). Başlat menüsünde **Vidra** görünür; görev çubuğuna sabitleyebilirsiniz.
+2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir (**Ek bilgi → Yine de çalıştır**). İndirdiğiniz dosyanın değiştirilmediğini, sürüm notlarındaki SHA-256 değeriyle karşılaştırarak doğrulayabilirsiniz: `Get-FileHash .\Vidra-Setup-1.1.0.exe`
 3. İlk açılışta yardımcı programlar indirilir (aşağıda; aria2c isteğe bağlı).
 
 ## Yardımcı programlar ve güvenlik
@@ -41,7 +41,7 @@ Vidra kurulum paketine hiçbir ikili dosya gömmez. İlk açılışta şunları 
 
 `aria2c` yayımcısı hash dosyası sunmadığı için sürüm ve SHA-256 kodda sabittir (`67d01530…28d9b288`); bu değer Chocolatey ve Scoop paket manifestleriyle birebir doğrulandı.
 
-Güncellemeler yalnızca siz onaylarsanız indirilir (sessiz güncelleme yok). Ayarlar → Yardımcı programlar bölümünden denetlenebilir.
+Vidra'nın yeni sürümü çıkınca uygulama yalnızca haber verir ve sürüm sayfasını açar. Yardımcı program güncellemeleri yalnızca siz onaylarsanız indirilir (sessiz güncelleme yok). Ayarlar → Yardımcı programlar bölümünden denetlenebilir.
 
 **Uygulamanın ağ bağlantıları:** yapıştırdığınız site (yt-dlp üzerinden) ve GitHub (sürüm denetimi/indirme). Telemetri, analitik, çökme raporu yoktur. "Sayfada video ara" penceresindeki sayfa kendi içeriğini (reklam ağları dahil) normal bir tarayıcı gibi yükler; bu pencere izole, kalıcı olmayan bir oturumda çalışır: çerez/önbellek diske yazılmaz, açılır pencere, dosya indirme ve tüm izinler (kamera, konum…) engellenir, Ghostery filtre listesiyle reklam/izleyici istekleri kesilir. Yakalanan istek başlıkları (`Cookie`, `Referer`) yalnızca bellekte tutulur.
 
@@ -65,4 +65,4 @@ Mimari: Electron ana süreci (`src/main`) alt süreç olarak `yt-dlp`/`ffmpeg` �
 
 ## Arka planda indirme
 
-İndirme sürerken pencere kapatılırsa Vidra görev çubuğu tepsisinde çalışmaya devam eder; biten ya da başarısız olan indirmeler Windows bildirimiyle haber verilir. Tepsi simgesinden pencere açılır ya da "Çık" ile kapatılır (çıkarken indirmeler duraklatılır, yeniden açınca kaldığı yerden sürer). Ayarlar → İndirme'den kapatılabilir. Ağ koparsa indirme 5, 15 ve 45 sn sonra kendiliğinden yeniden denenir.
+İndirme sürerken pencere kapatılırsa Vidra görev çubuğu tepsisinde çalışmaya devam eder; biten ya da başarısız olan indirmeler Windows bildirimiyle haber verilir. Hepsi bitince uygulama kendiliğinden kapanır. Tepsi simgesinden pencere açılır ya da "Çık" ile kapatılır (çıkarken indirmeler duraklatılır, yeniden açınca kaldığı yerden sürer). Ayarlar → İndirme'den kapatılabilir. Ağ koparsa indirme 5, 15 ve 45 sn sonra kendiliğinden yeniden denenir.

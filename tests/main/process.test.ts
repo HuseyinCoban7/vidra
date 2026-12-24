@@ -71,3 +71,12 @@ test('runCollect gives up after the timeout instead of hanging', async () => {
   expect(r.stderr).toMatch(/timed out/)
   expect(Date.now() - t0).toBeLessThan(4000)
 })
+
+test('runCollect stops at once when cancelled', async () => {
+  const stop = new AbortController()
+  const t0 = Date.now()
+  const run = runCollect(node, ['-e', 'setTimeout(() => {}, 8000)'], { signal: stop.signal })
+  stop.abort()
+  expect((await run).stderr).toMatch(/cancelled/)
+  expect(Date.now() - t0).toBeLessThan(4000)
+})

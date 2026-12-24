@@ -3,8 +3,7 @@ import video from '../fixtures/video.json'
 
 const make = (code: number | null, stdout: string, stderr: string): Analyzer =>
   new Analyzer({
-    ytdlp: 'yt-dlp.exe',
-    denoPath: 'deno.exe',
+    paths: { ytdlp: 'yt-dlp.exe', deno: 'deno.exe' },
     collect: async () => ({ code, stdout, stderr })
   })
 
@@ -26,8 +25,7 @@ test('analyzer maps malformed json to unknown error', async () => {
 test('analyzer passes yt-dlp path, url and headers to collect', async () => {
   let seen: { exe: string; args: string[] } | undefined
   const a = new Analyzer({
-    ytdlp: 'Y',
-    denoPath: 'D',
+    paths: { ytdlp: 'Y', deno: 'D' },
     collect: async (exe, args) => {
       seen = { exe, args }
       return { code: 0, stdout: JSON.stringify(video), stderr: '' }

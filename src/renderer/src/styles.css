@@ -158,13 +158,16 @@ h3 {
   border-color: var(--line);
   color: var(--text);
 }
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .icon-btn.danger:hover {
   color: var(--danger);
 }
 
 /* ---------- form ---------- */
-.input,
-.select {
+.input {
   height: 38px;
   padding: 0 12px;
   border: 1px solid var(--line);
@@ -172,8 +175,7 @@ h3 {
   background: var(--night-2);
   min-width: 0;
 }
-.input:focus,
-.select:focus {
+.input:focus {
   border-color: var(--violet);
   outline: none;
 }
@@ -580,6 +582,15 @@ input[type='range'] {
 }
 
 /* ---------- list rows (playlist, sniffer, history) ---------- */
+/* Uzun listelerde ekran dışındaki satırlar çizilmez. */
+.rowitem {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 46px;
+}
+.qitem {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 86px;
+}
 .rows {
   display: flex;
   flex-direction: column;
@@ -812,21 +823,213 @@ input[type='range'] {
   grid-column: 1 / -1;
 }
 
-/* ---------- gömülü sayfa (sniffer) ---------- */
-.sniff-view {
-  height: 460px;
+/* ---------- gömülü tarayıcı (Sayfada ara) ---------- */
+.browser {
   border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background:
-    radial-gradient(
-      circle at 50% 45%,
-      color-mix(in srgb, var(--violet) 14%, transparent),
-      transparent 60%
-    ),
-    var(--night-2);
+  border-radius: var(--radius-l);
+  background: var(--night);
+  box-shadow: var(--shadow);
+  overflow: hidden;
 }
-.sniffer .panel-title .hint {
-  margin-left: auto;
+.browser-note {
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--amber) 12%, var(--night));
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 8px;
+  background: var(--night-2);
+}
+.browser-nav {
+  display: flex;
+  gap: 2px;
+}
+.browser-bar .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.address {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.address .lock {
+  display: grid;
+  color: var(--muted);
+}
+.address .lock.secure {
+  color: var(--ok);
+}
+.address .host {
+  font-weight: 700;
+}
+.address .rest {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scan {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.scan .pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--violet);
+  animation: scan-pulse 1.4s ease-out infinite;
+}
+.scan.found {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.scan.found .pulse {
+  background: var(--ok);
+}
+@keyframes scan-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--violet) 60%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+.loadline {
+  height: 2px;
+  background: transparent;
+  overflow: hidden;
+}
+.loadline.on {
+  background: linear-gradient(90deg, transparent, var(--amber), transparent) 0 0 / 40% 100%
+    no-repeat;
+  animation: loadline 1.1s linear infinite;
+}
+@keyframes loadline {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan .pulse,
+  .loadline.on {
+    animation: none;
+  }
+}
+.viewport {
+  position: relative;
+  height: 480px;
+  background: var(--ink);
+}
+.browser.expanded .viewport {
+  height: 72vh;
+}
+.viewport-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.captures {
+  padding: 16px 16px 18px;
+  border-top: 1px solid var(--line);
+}
+.captures-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-family: var(--display);
+  font-size: 14px;
+}
+.captures-head .muted {
+  font-family: var(--body);
+  font-size: 12.5px;
+}
+.captures-empty {
+  padding: 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius-m);
+  color: var(--muted);
+  text-align: center;
+}
+.capture-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.capture {
+  --kind: var(--amber);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--kind);
+  border-radius: var(--radius-m);
+  background: var(--night-2);
+}
+.capture.hls {
+  --kind: var(--ice);
+}
+.capture.dash {
+  --kind: var(--violet);
+}
+.capture-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+}
+.capture-kind {
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--kind);
+}
+.capture-host {
+  font-weight: 700;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capture-host span {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.capture .btn {
+  align-self: flex-start;
+  height: 32px;
 }
 
 /* ---------- pano önerisi ---------- */

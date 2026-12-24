@@ -41,13 +41,16 @@ export function PlaylistView({ info, settings, onQueue }: Props): React.JSX.Elem
     const reqs: DownloadRequest[] = info.entries
       .filter((e) => selected.has(e.index))
       .map((e) => ({
-        // expectId: sıra numarası kayarsa (listeye yeni video eklendi) yanlış bölüm inmesin, yt-dlp dursun.
-        source: {
-          kind: 'url',
-          url: info.url,
-          playlistIndex: e.index,
-          ...(e.id && /^[\w.-]{1,64}$/.test(e.id) ? { expectId: e.id } : {})
-        },
+        // Videonun kendi adresi varsa o iner: her bölümde liste yeniden çekilmez, sıra kayması etkilemez.
+        // Yoksa liste adresi + sıra; expectId sıra kaydıysa yanlış bölümün inmesini önler.
+        source: e.url
+          ? { kind: 'url', url: e.url, playlist: { title: info.title, index: e.index } }
+          : {
+              kind: 'url',
+              url: info.url,
+              playlistIndex: e.index,
+              ...(e.id && /^[\w.-]{1,64}$/.test(e.id) ? { expectId: e.id } : {})
+            },
         title: e.title,
         mode: audioOnly ? 'audio' : 'av',
         videoFormatId: null,

@@ -16,6 +16,13 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+# Paketlenmiş uygulama genel amaçlı Node olarak çalıştırılamaz ve değiştirilmiş app.asar açılmaz.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 win:
   executableName: Vidra
   icon: build/icon.png

@@ -4,6 +4,7 @@ import type { DownloadRequest, QueueItem, Source } from '../shared/types'
 import type { RunHandle } from './process'
 import type { Store } from './store'
 import { urlHash } from './store'
+import { removePartials, stemOf } from './partials'
 import { classifyError, parseOutputLine } from './ytdlp/output'
 
 type Headers = Record<string, string>
@@ -13,6 +14,8 @@ type Deps = {
   run: (args: string[]) => RunHandle
   buildArgs: (req: DownloadRequest, headers?: Headers, opts?: { noArchive?: boolean }) => string[]
   concurrency: () => number
+  /** Kaldırılan yarım indirmenin dosyalarını siler (testte değiştirilir). */
+  cleanup?: (destPath: string, formatIds: string[]) => Promise<void>
   now?: () => number
   newId?: () => string
   /** Gecikmeli iş (testte elle tetiklenir). Varsayılan setTimeout. */
@@ -46,6 +49,11 @@ export class DownloadQueue extends EventEmitter {
     return [...this.items.values()].map((i) => ({ ...i }))
   }
 
+  get(id: string): QueueItem | undefined {
+    const item = this.items.get(id)
+    return item && { ...item }
+  }
+
   /** Çalışan ya da sırada bekleyen indirme var mı (kapatınca tepsiye küçültme kararı için). */
   hasActive(): boolean {
     return [...this.items.values()].some((i) => i.status === 'running' || i.status === 'queued')
@@ -67,12 +75,25 @@ export class DownloadQueue extends EventEmitter {
       if (needsHeaders) item.status = 'needs-recapture'
       this.items.set(item.id, item)
       if (item.status !== stored.status) this.persist(item)
+      this.changed(item.id)
     }
-    this.changed()
     this.tick()
   }
 
   add(req: DownloadRequest, headers?: Headers): QueueItem {
+    return this.addMany([{ req, headers }])[0]
+  }
+
+  /** Hepsi tek veritabanı işleminde yazılır, indirmeler en sonda başlatılır. */
+  addMany(reqs: { req: DownloadRequest; headers?: Headers }[]): QueueItem[] {
+    const added = reqs.map(({ req, headers }) => this.create(req, headers))
+    this.deps.store.batch(() => added.forEach((item) => this.persist(item)))
+    for (const item of added) this.changed(item.id)
+    this.tick()
+    return added
+  }
+
+  private create(req: DownloadRequest, headers?: Headers): QueueItem {
     const id = (this.deps.newId ?? randomUUID)()
     const item: QueueItem = {
       id,
@@ -88,9 +109,6 @@ export class DownloadQueue extends EventEmitter {
       item.status = 'skipped'
     }
     this.items.set(id, item)
-    this.persist(item)
-    this.changed()
-    this.tick()
     return item
   }
 
@@ -125,19 +143,58 @@ export class DownloadQueue extends EventEmitter {
     await Promise.all([...this.running.keys()].map((id) => this.pause(id)))
   }
 
+  async pauseAll(): Promise<void> {
+    // Önce sıradakiler: çalışanlar durunca yerlerine yenisi başlamasın.
+    const items = [...this.items.values()]
+    for (const i of items) if (i.status === 'queued') await this.pause(i.id)
+    await Promise.all([...this.running.keys()].map((id) => this.pause(id)))
+  }
+
+  resumeAll(): void {
+    for (const i of [...this.items.values()]) if (i.status === 'paused') this.resume(i.id)
+  }
+
+  /** Tamamlanan ve zaten indirilmiş öğeleri listeden kaldırır; dosyalar kalır. */
+  clearFinished(): void {
+    const ids = [...this.items.values()]
+      .filter((i) => i.status === 'done' || i.status === 'skipped')
+      .map((i) => i.id)
+    this.deps.store.batch(() => ids.forEach((id) => this.deps.store.deleteQueueItem(id)))
+    for (const id of ids) this.forget(id)
+  }
+
   async remove(id: string): Promise<void> {
     const run = this.running.get(id)
     if (run) {
       run.intent = 'remove'
       await this.stop(run)
     }
+    const item = this.items.get(id)
+    this.deps.store.deleteQueueItem(id)
+    this.forget(id)
+    this.tick()
+    if (item) await this.cleanPartials(item)
+  }
+
+  private forget(id: string): void {
     this.items.delete(id)
     this.headers.delete(id)
     this.waiting.delete(id)
     this.attempts.delete(id)
-    this.deps.store.deleteQueueItem(id)
-    this.changed()
-    this.tick()
+    this.force.delete(id)
+    this.changed(id)
+  }
+
+  /** Bitmemiş öğenin yarım dosyalarını siler; aynı adla inen başka bir öğe varsa dokunmaz. */
+  private async cleanPartials(item: QueueItem): Promise<void> {
+    if (!item.destPath || item.status === 'done') return
+    const stem = stemOf(item.destPath)
+    const shared = [...this.items.values()].some(
+      (o) => o.id !== item.id && o.status !== 'done' && o.destPath && stemOf(o.destPath) === stem
+    )
+    if (shared) return
+    const ids = [item.request.videoFormatId, item.request.audioFormatId].filter((v) => v !== null)
+    await (this.deps.cleanup ?? removePartials)(item.destPath, ids)
   }
 
   replaceSource(id: string, source: Source, headers: Headers): void {
@@ -192,9 +249,12 @@ export class DownloadQueue extends EventEmitter {
       const ev = parseOutputLine(line)
       if (ev?.type === 'progress') {
         item.progress = ev.progress
-        this.changed()
+        this.changed(item.id)
       } else if (ev?.type === 'file') {
         run.file = ev.path
+      } else if (ev?.type === 'dest') {
+        item.destPath = ev.path
+        this.persist(item)
       }
     })
     void handle.done.then(({ code, stderr }) => this.finish(item, run, code, stderr))
@@ -282,10 +342,11 @@ export class DownloadQueue extends EventEmitter {
 
   private save(item: QueueItem): void {
     this.persist(item)
-    this.changed()
+    this.changed(item.id)
   }
 
-  private changed(): void {
-    this.emit('changed', this.list())
+  /** Yalnız kimlik yayılır; dinleyen, güncel öğeyi `get` ile okur (silindiyse undefined). */
+  private changed(id: string): void {
+    this.emit('changed', id)
   }
 }

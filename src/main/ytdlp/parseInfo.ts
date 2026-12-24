@@ -28,6 +28,16 @@ function parseSubtitles(info: Raw): SubtitleTrack[] {
   return out
 }
 
+/**
+ * Girdinin kendi video adresi. Yalnız düz video bağlantıları: `url_transparent` girdiler bilgisini listeden
+ * alır, iç içe listeler (Tab/Playlist) tek video değildir; onlar liste adresi ve sırasıyla indirilir.
+ */
+function directUrl(e: Raw): string | null {
+  const url = str(e.url)
+  if (e._type !== 'url' || !url || !/^https?:\/\//i.test(url)) return null
+  return /(Tab|Playlist)$/i.test(str(e.ie_key) ?? '') ? null : url
+}
+
 function parsePlaylist(info: Raw, url: string): AnalyzeResult {
   const entries: PlaylistEntry[] = []
   const raw = Array.isArray(info.entries) ? info.entries : []
@@ -49,7 +59,7 @@ function parsePlaylist(info: Raw, url: string): AnalyzeResult {
     entries.push({
       index,
       id: str(e.id),
-      url: str(e.url) ?? str(e.webpage_url) ?? url,
+      url: directUrl(e),
       title: str(e.title) ?? `#${index}`,
       durationSec: num(e.duration)
     })
