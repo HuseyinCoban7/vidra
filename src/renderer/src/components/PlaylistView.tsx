@@ -61,7 +61,8 @@ export function PlaylistView({ info, settings, onQueue }: Props): React.JSX.Elem
         subtitleLangs,
         autoSubs: autoSubs && subtitleLangs.length > 0,
         outputDir: '',
-        template: ''
+        template: '',
+        ...(e.thumbnail ? { thumbnail: e.thumbnail } : {})
       }))
     setBusy(true)
     try {
@@ -76,7 +77,7 @@ export function PlaylistView({ info, settings, onQueue }: Props): React.JSX.Elem
       <section className="panel">
         <div className="row" style={{ marginBottom: 12 }}>
           <div className="grow">
-            <h2 style={{ fontSize: 19 }}>{info.title}</h2>
+            <h2>{info.title}</h2>
             <div className="muted">{tr.playlist.entries(info.entries.length)}</div>
           </div>
           <button

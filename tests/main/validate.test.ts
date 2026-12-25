@@ -126,6 +126,19 @@ test('settings patch accepts background and clipboard switches', () => {
   expect(() => sanitizeSettingsPatch({ clipboardSuggest: 1 })).toThrow()
 })
 
+test('settings patch accepts a theme', () => {
+  expect(sanitizeSettingsPatch({ theme: 'light' })).toEqual({ theme: 'light' })
+  expect(() => sanitizeSettingsPatch({ theme: 'pink' })).toThrow()
+})
+
+test('keeps an https thumbnail and silently drops anything else', () => {
+  const thumbnail = 'https://i.x/v.jpg'
+  expect(sanitizeRequest({ ...valid, thumbnail })).toEqual({ ...valid, thumbnail })
+  for (const bad of ['http://i.x/v.jpg', 'data:image/png;base64,x', 'file:///c:/x', 'x', 5, null]) {
+    expect(sanitizeRequest({ ...valid, thumbnail: bad })).toEqual(valid)
+  }
+})
+
 test('playlist name and number are validated', () => {
   const src = { kind: 'url', url: 'https://x/v', playlist: { title: 'P', index: 2 } }
   expect(sanitizeRequest({ ...valid, source: src }).source).toEqual(src)

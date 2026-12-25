@@ -122,3 +122,24 @@ test('only plain video links are downloaded by their own address', () => {
   ) as PlaylistInfo
   expect(r.entries.map((e) => e.url)).toEqual(['https://x/a', null, null, null, null])
 })
+
+test('playlist entries pick a small thumbnail', () => {
+  const thumbs = [
+    { url: 'https://i/168.jpg', width: 168 },
+    { url: 'https://i/336.jpg', width: 336 },
+    { url: 'https://i/1280.jpg', width: 1280 }
+  ]
+  const r = parseInfoJson(
+    {
+      _type: 'playlist',
+      title: 'P',
+      entries: [{ id: 'a', thumbnails: thumbs }, { id: 'b', thumbnails: [thumbs[2]] }, { id: 'c' }]
+    },
+    'u'
+  ) as PlaylistInfo
+  expect(r.entries.map((e) => e.thumbnail)).toEqual([
+    'https://i/336.jpg',
+    'https://i/1280.jpg',
+    null
+  ])
+})

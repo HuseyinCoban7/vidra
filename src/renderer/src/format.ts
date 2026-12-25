@@ -10,7 +10,32 @@ export function formatBytes(n: number | null): string {
     value /= 1024
     i++
   }
-  return `${value.toFixed(1)} ${units[i]}`
+  // Türkçe yazım: ondalık virgül, gereksiz ,0 yok; üç haneli sayıda ondalık anlamsız.
+  const digits = value >= 100 ? 0 : 1
+  return `${value.toLocaleString('tr-TR', { maximumFractionDigits: digits })} ${units[i]}`
+}
+
+const SITES: Record<string, string> = {
+  youtube: 'YouTube',
+  youtu: 'YouTube',
+  instagram: 'Instagram',
+  twitter: 'X',
+  x: 'X',
+  vimeo: 'Vimeo',
+  tiktok: 'TikTok',
+  facebook: 'Facebook',
+  twitch: 'Twitch',
+  dailymotion: 'Dailymotion',
+  soundcloud: 'SoundCloud',
+  reddit: 'Reddit'
+}
+
+/** yt-dlp'nin site adını ("youtube") ya da adresi ("www.youtube.com") okunur ada çevirir. */
+export function siteName(site: string): string {
+  const host = site.replace(/^(www|m)\./i, '')
+  const parts = host.toLowerCase().split('.')
+  const key = parts.length > 1 ? parts[parts.length - 2] : parts[0]
+  return SITES[key] ?? host
 }
 
 export function formatDuration(sec: number | null): string {
@@ -59,6 +84,18 @@ function dedupe<T extends { sizeBytes: number | null }>(
     if (!current || score(f) > score(current)) best.set(k, f)
   }
   return items.filter((f) => best.get(key(f)) === f)
+}
+
+/** Aynı çözünürlüğün biçimleri tek kutuda toplanır; ilk biçim o çözünürlüğün varsayılanıdır. */
+export function groupByHeight(formats: VideoFormat[]): VideoFormat[][] {
+  const groups = new Map<string, VideoFormat[]>()
+  for (const f of formats) {
+    const key = f.height === null ? `id:${f.id}` : String(f.height)
+    const group = groups.get(key)
+    if (group) group.push(f)
+    else groups.set(key, [f])
+  }
+  return [...groups.values()]
 }
 
 /** Yalnız etiketi aynı olan (çözünürlük, fps, codec, sesli/sessiz) tekrarları eler. */

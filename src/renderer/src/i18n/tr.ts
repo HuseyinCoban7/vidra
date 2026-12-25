@@ -6,9 +6,12 @@ export const tr = {
   pages: {
     download: 'Bağlantıyı yapıştır; sitenin sunduğu bütün kaliteleri gör.',
     queueIdle: 'Bekleyen indirme yok.',
-    queueActive: (n: number) => `${n} indirme sürüyor`,
+    queueActive: (running: number, queued: number) =>
+      [running > 0 && `${running} indirme sürüyor`, queued > 0 && `${queued} indirme bekliyor`]
+        .filter(Boolean)
+        .join(', '),
     history: 'Tamamlanan indirmeler, en yenisi üstte.',
-    settings: 'İndirme, hız ve yardımcı programlar.'
+    settings: 'Değişiklikler hemen kaydedilir.'
   },
   rail: {
     boostOn: 'Hızlandırıcı açık',
@@ -40,6 +43,23 @@ export const tr = {
     cancel: 'İptal',
     sniff: 'Sayfada ara',
     hint: 'YouTube, Instagram, X, Vimeo ve yt-dlp’nin tanıdığı yüzlerce site. Tanınmayan bir sayfada “Sayfada ara” videonun akışını yakalar.'
+  },
+  start: {
+    recent: 'Son indirilenler',
+    seeAll: 'Tümünü gör',
+    how: 'Nasıl çalışır?',
+    steps: [
+      ['Bağlantıyı yapıştır', 'Videonun ya da oynatma listesinin adresini yukarıdaki kutuya koy.'],
+      [
+        'Kaliteyi seç',
+        'Vidra sitenin sunduğu bütün çözünürlükleri, sesleri ve altyazıları listeler.'
+      ],
+      ['İndir', 'Dosya tek parça olarak indirme klasörüne kaydedilir.']
+    ]
+  },
+  analyzing: {
+    title: 'Bağlantı inceleniyor…',
+    slow: 'Bu site biraz yavaş yanıt veriyor, bekleniyor…'
   },
   errors: {
     unsupported: 'Bu site doğrudan desteklenmiyor. Sayfayı açıp videonun akışını yakalamayı dene.',
@@ -75,6 +95,11 @@ export const tr = {
   },
   options: {
     video: 'Görüntü kalitesi',
+    advanced: 'Gelişmiş: codec seçimi',
+    codecHint:
+      'Emin değilsen değiştirme. H264 en çok cihazda oynar; AV1 ve VP9 daha az yer kaplar.',
+    moreSubs: (n: number) => `${n} dil daha göster`,
+    lessSubs: 'Daha az göster',
     audio: 'Ses',
     ownAudio: 'Videonun kendi sesi',
     subtitles: 'Altyazılar',
@@ -143,11 +168,16 @@ export const tr = {
   settings: {
     sections: {
       download: 'İndirme',
+      general: 'Genel',
       speed: 'Hız',
       subtitles: 'Altyazı',
       naming: 'Dosya adı',
       tools: 'Yardımcı programlar'
     },
+    sectionNav: 'Ayar bölümleri',
+    theme: 'Tema',
+    themeHint: '“Windows” seçiliyken sistemin açık ya da koyu ayarını izler.',
+    themes: { system: 'Windows', dark: 'Koyu', light: 'Açık' },
     outputDir: 'İndirme klasörü',
     change: 'Değiştir',
     container: 'Varsayılan dosya türü',
@@ -164,7 +194,7 @@ export const tr = {
     connections: 'Dosya başına bağlantı',
     connectionsHint: 'Bazı siteler çok bağlantıyı reddeder; indirme hata verirse azalt.',
     installAria2: 'aria2c’yi kur',
-    template: 'Şablon',
+    template: 'Adlandırma',
     presets: { default: 'Varsayılan', series: 'Dizi', plain: 'Sade', custom: 'Özel' },
     preview: 'Örnek',
     langs: 'Varsayılan altyazı dilleri',
@@ -174,6 +204,7 @@ export const tr = {
     notInstalled: 'Kurulu değil',
     checkUpdates: 'Güncellemeleri denetle',
     install: 'Kur',
+    installing: 'Kuruluyor…',
     update: 'Güncelle',
     upToDate: 'Güncel'
   },

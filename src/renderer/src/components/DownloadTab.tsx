@@ -7,12 +7,14 @@ import type {
   Source
 } from '../../../shared/types'
 import { tr } from '../i18n/tr'
+import { AnalyzingPanel } from './AnalyzingPanel'
 import { ErrorNotice } from './ErrorNotice'
 import { IconLink } from './Icons'
 import { LinkBar } from './LinkBar'
 import { MediaOptions } from './MediaOptions'
 import { PlaylistView } from './PlaylistView'
 import { SnifferPanel } from './SnifferPanel'
+import { StartPanel } from './StartPanel'
 
 type Props = {
   settings: Settings
@@ -20,6 +22,9 @@ type Props = {
   recaptureId: string | null
   /** Panodan önerilen bağlantı (pencere odaklanınca). */
   suggestedUrl: string | null
+  /** Değişince "Son indirilenler" yeniden okunur. */
+  historyKey: number
+  onSeeHistory: () => void
   onDismissSuggestion: () => void
   onQueued: () => void
   onRecaptureDone: () => void
@@ -37,6 +42,8 @@ export function DownloadTab({
   settings,
   recaptureId,
   suggestedUrl,
+  historyKey,
+  onSeeHistory,
   onDismissSuggestion,
   onQueued,
   onRecaptureDone
@@ -151,6 +158,7 @@ export function DownloadTab({
   }
 
   const result = analysis?.result
+  const idle = !busy && !result && !snifferOpen
   return (
     <div className="stack">
       {suggestedUrl && suggestedUrl !== url.trim() && (
@@ -172,6 +180,7 @@ export function DownloadTab({
         url={url}
         onUrl={setUrl}
         busy={busy}
+        hint={idle}
         onAnalyze={() => void analyze()}
         onSniff={() => void openSniffer()}
         onCancel={cancelAnalyze}
@@ -186,6 +195,7 @@ export function DownloadTab({
           onClose={() => void closeSniffer()}
         />
       )}
+      {busy && <AnalyzingPanel />}
       {addError && (
         <div className="notice" role="alert">
           {addError}
@@ -210,6 +220,7 @@ export function DownloadTab({
       {result?.kind === 'playlist' && (
         <PlaylistView key={result.url} info={result} settings={settings} onQueue={queueUp} />
       )}
+      {idle && <StartPanel refreshKey={historyKey} onSeeAll={onSeeHistory} />}
     </div>
   )
 }

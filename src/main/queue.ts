@@ -66,7 +66,7 @@ export class DownloadQueue extends EventEmitter {
 
   restore(): void {
     for (const stored of this.deps.store.listQueue()) {
-      const item: QueueItem = { ...stored, progress: null }
+      const item: QueueItem = { ...stored }
       if (item.status === 'running') item.status = 'paused'
       const needsHeaders =
         item.request.source.kind === 'sniffed' &&
@@ -266,9 +266,12 @@ export class DownloadQueue extends EventEmitter {
       this.tick()
       return
     }
+    const last = item.progress
     item.progress = null
     if (run.intent === 'pause') {
       item.status = 'paused'
+      // Kaldığı yüzde görünsün; hız ve kalan süre artık geçersiz.
+      if (last) item.progress = { ...last, speed: null, eta: null }
     } else if (code === 0 && run.file) {
       item.status = 'done'
       item.filePath = run.file
@@ -327,13 +330,14 @@ export class DownloadQueue extends EventEmitter {
       url,
       filePath,
       urlHash: urlHash(url),
-      finishedAt: (this.deps.now ?? Date.now)()
+      finishedAt: (this.deps.now ?? Date.now)(),
+      ...(item.request.thumbnail ? { thumbnail: item.request.thumbnail } : {})
     })
   }
 
   private persist(item: QueueItem): void {
     try {
-      this.deps.store.upsertQueueItem({ ...item, progress: null })
+      this.deps.store.upsertQueueItem(item.status === 'paused' ? item : { ...item, progress: null })
     } catch (err) {
       // Çıkışta Store kapandıktan sonra gelen geç yazımlar yutulur.
       if (!this.closing) throw err

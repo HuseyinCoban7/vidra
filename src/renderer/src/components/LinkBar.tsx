@@ -5,6 +5,8 @@ type Props = {
   url: string
   onUrl: (v: string) => void
   busy: boolean
+  /** Açıklama yalnız başlangıçta durur; sonuç ekranında yer kaplamaz. */
+  hint: boolean
   onAnalyze: () => void
   onSniff: () => void
   onCancel: () => void
@@ -16,6 +18,7 @@ export function LinkBar({
   url,
   onUrl,
   busy,
+  hint,
   onAnalyze,
   onSniff,
   onCancel
@@ -53,7 +56,7 @@ export function LinkBar({
           {busy ? tr.link.analyzing : tr.link.analyze}
         </button>
       </form>
-      <p className="linkhint">{tr.link.hint}</p>
+      {hint && <p className="linkhint">{tr.link.hint}</p>}
     </>
   )
 }

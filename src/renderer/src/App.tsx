@@ -65,14 +65,16 @@ function App(): React.JSX.Element {
     }
   }, [refreshBinaries])
 
-  if (!binaries || !settings) return <p className="muted">{tr.loading}</p>
+  if (!binaries || !settings) return <p className="muted loading">{tr.loading}</p>
   // aria2c isteğe bağlı (hızlandırıcı); diğer üçü olmadan uygulama çalışmaz.
   const required = binaries.filter((b) => b.name !== 'aria2c')
   if (!required.every((b) => b.installed)) {
     return <SetupScreen binaries={binaries} onChanged={refreshBinaries} />
   }
 
-  const active = queue.filter((i) => i.status === 'running' || i.status === 'queued').length
+  const running = queue.filter((i) => i.status === 'running').length
+  const queued = queue.filter((i) => i.status === 'queued').length
+  const active = running + queued
   const doneCount = queue.filter((i) => i.status === 'done').length
   const aria2 = binaries.find((b) => b.name === 'aria2c')
   const boost = !aria2?.installed
@@ -83,7 +85,7 @@ function App(): React.JSX.Element {
 
   const subtitle: Record<Tab, string> = {
     download: tr.pages.download,
-    queue: active > 0 ? tr.pages.queueActive(active) : tr.pages.queueIdle,
+    queue: active > 0 ? tr.pages.queueActive(running, queued) : tr.pages.queueIdle,
     history: tr.pages.history,
     settings: tr.pages.settings
   }
@@ -124,7 +126,6 @@ function App(): React.JSX.Element {
             </button>
             <button
               className="icon-btn"
-              style={{ color: 'inherit' }}
               title={tr.update.dismiss}
               onClick={() => setNewVersion(null)}
             >
@@ -153,6 +154,8 @@ function App(): React.JSX.Element {
                 recaptureId={recaptureId}
                 suggestedUrl={suggestedUrl}
                 onDismissSuggestion={() => setSuggestedUrl(null)}
+                historyKey={tab === 'download' ? doneCount : -1}
+                onSeeHistory={() => setTab('history')}
                 onQueued={() => setTab('queue')}
                 onRecaptureDone={() => {
                   setRecaptureId(null)

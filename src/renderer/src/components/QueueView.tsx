@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import type { QueueItem, QueueStatus } from '../../../shared/types'
-import { formatBytes, formatEta } from '../format'
+import { formatBytes, formatEta, siteName } from '../format'
 import { tr } from '../i18n/tr'
 import {
   IconAlert,
@@ -14,11 +14,18 @@ import {
   IconRetry,
   IconTrash
 } from './Icons'
+import { Thumb } from './Thumb'
 
 type Props = { items: QueueItem[]; onRecapture: (id: string) => void }
 
 const call = (p: Promise<unknown>): void => {
   p.catch((err) => console.warn('[queue] işlem başarısız:', err))
+}
+
+function sourceSite(item: QueueItem): string {
+  const src = item.request.source
+  const url = src.kind === 'sniffed' ? src.pageUrl : src.url
+  return URL.canParse(url) ? siteName(new URL(url).host) : ''
 }
 
 const STATUS_ICON: Record<QueueStatus, (p: { size?: number }) => React.JSX.Element> = {
@@ -102,14 +109,19 @@ const QueueRow = memo(function QueueRow({
     if (p.speed) meta.push(`${formatBytes(p.speed)}/s`)
     if (p.eta) meta.push(formatEta(p.eta))
   }
+  if (item.status === 'paused' && p) meta.push(`%${percent}`)
+  if (meta.length === 0) meta.push(sourceSite(item))
   return (
     <div className={`qitem ${item.status}`}>
-      <div className="qicon">
-        <Icon size={20} />
-      </div>
+      <Thumb src={item.request.thumbnail}>
+        <Icon size={22} />
+      </Thumb>
       <div className="row" style={{ minWidth: 0 }}>
         <span className="qtitle grow">{item.request.title}</span>
-        <span className={`pill ${item.status}`}>{tr.queue.status[item.status]}</span>
+        <span className={`pill ${item.status}`}>
+          <Icon size={13} />
+          {tr.queue.status[item.status]}
+        </span>
       </div>
       <div className="qactions">
         {(item.status === 'running' || item.status === 'queued') && (
@@ -198,6 +210,7 @@ const QueueRow = memo(function QueueRow({
         <div
           className="tape"
           role="progressbar"
+          aria-label={item.request.title}
           aria-valuenow={percent}
           aria-valuemin={0}
           aria-valuemax={100}

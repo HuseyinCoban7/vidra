@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 import type { BinaryName, BinaryStatus, Settings } from '../../../shared/types'
 import { TEMPLATES } from '../../../shared/templates'
 import { tr } from '../i18n/tr'
-import { IconBolt, IconFolder, IconRetry } from './Icons'
+import { AUDIO_FORMATS, CONTAINERS } from '../choices'
+import { Segmented, Setting, Switch } from './Controls'
+import { IconFolder, IconRetry } from './Icons'
+
+type Section = keyof typeof tr.settings.sections
 
 type Props = {
   settings: Settings
@@ -23,6 +27,7 @@ export function SettingsView({
   onSettings,
   onBinaries
 }: Props): React.JSX.Element {
+  const [section, setSection] = useState<Section>('download')
   const [langs, setLangs] = useState(settings.subtitleLangs.join(', '))
   const [custom, setCustom] = useState(settings.customTemplate)
   const [preview, setPreview] = useState('')
@@ -76,251 +81,241 @@ export function SettingsView({
     }
   }
 
-  return (
-    <div className="stack">
-      {message && (
-        <div className="notice" role="alert">
-          {message}
-        </div>
-      )}
-
-      <section className="panel">
-        <div className="panel-title">{tr.settings.sections.download}</div>
-        <div className="setting">
-          <div className="label">{tr.settings.outputDir}</div>
-          <div className="row">
-            <span className="grow mono">{settings.outputDir}</span>
-            <button className="btn" onClick={() => void chooseDir()}>
-              <IconFolder size={17} />
-              {tr.settings.change}
-            </button>
-          </div>
-        </div>
-        <div className="setting">
-          <div className="label">{tr.settings.container}</div>
-          <div>
-            <div className="segmented">
-              {(['mkv', 'mp4'] as const).map((c) => (
-                <button
-                  key={c}
-                  aria-pressed={settings.container === c}
-                  onClick={() => void save({ container: c })}
-                >
-                  {c.toUpperCase()}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="setting">
-          <div className="label">{tr.settings.audioFormat}</div>
-          <div>
-            <div className="segmented">
-              {(['mp3', 'm4a'] as const).map((c) => (
-                <button
-                  key={c}
-                  aria-pressed={settings.audioFormat === c}
-                  onClick={() => void save({ audioFormat: c })}
-                >
-                  {c.toUpperCase()}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="setting">
-          <div className="label">{tr.settings.concurrency}</div>
-          <div>
-            <div className="segmented">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  aria-pressed={settings.concurrency === n}
-                  onClick={() => void save({ concurrency: n })}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="setting">
-          <div className="label">
-            {tr.settings.background}
-            <small>{tr.settings.backgroundHint}</small>
-          </div>
-          <label className="switch">
-            <input
-              type="checkbox"
+  const sections: Record<Section, () => React.ReactNode> = {
+    download: () => (
+      <>
+        <Setting label={tr.settings.outputDir} wide>
+          {() => (
+            <>
+              <span className="grow mono">{settings.outputDir}</span>
+              <button className="btn" onClick={() => void chooseDir()}>
+                <IconFolder size={17} />
+                {tr.settings.change}
+              </button>
+            </>
+          )}
+        </Setting>
+        <Setting label={tr.settings.container}>
+          {(id) => (
+            <Segmented
+              labelledBy={id}
+              value={settings.container}
+              options={CONTAINERS}
+              onChange={(container) => void save({ container })}
+            />
+          )}
+        </Setting>
+        <Setting label={tr.settings.audioFormat}>
+          {(id) => (
+            <Segmented
+              labelledBy={id}
+              value={settings.audioFormat}
+              options={AUDIO_FORMATS}
+              onChange={(audioFormat) => void save({ audioFormat })}
+            />
+          )}
+        </Setting>
+        <Setting label={tr.settings.concurrency}>
+          {(id) => (
+            <Segmented
+              labelledBy={id}
+              value={settings.concurrency}
+              options={[1, 2, 3, 4, 5].map((n) => [n, String(n)] as const)}
+              onChange={(concurrency) => void save({ concurrency })}
+            />
+          )}
+        </Setting>
+      </>
+    ),
+    general: () => (
+      <>
+        <Setting label={tr.settings.theme} hint={tr.settings.themeHint}>
+          {(id) => (
+            <Segmented
+              labelledBy={id}
+              value={settings.theme}
+              options={(['system', 'dark', 'light'] as const).map(
+                (t) => [t, tr.settings.themes[t]] as const
+              )}
+              onChange={(theme) => void save({ theme })}
+            />
+          )}
+        </Setting>
+        <Setting label={tr.settings.background} hint={tr.settings.backgroundHint}>
+          {(id) => (
+            <Switch
+              labelledBy={id}
               checked={settings.backgroundDownloads}
-              onChange={(e) => void save({ backgroundDownloads: e.target.checked })}
+              onChange={(backgroundDownloads) => void save({ backgroundDownloads })}
             />
-          </label>
-        </div>
-        <div className="setting">
-          <div className="label">
-            {tr.settings.clipboardSuggest}
-            <small>{tr.settings.clipboardHint}</small>
-          </div>
-          <label className="switch">
-            <input
-              type="checkbox"
+          )}
+        </Setting>
+        <Setting label={tr.settings.clipboardSuggest} hint={tr.settings.clipboardHint}>
+          {(id) => (
+            <Switch
+              labelledBy={id}
               checked={settings.clipboardSuggest}
-              onChange={(e) => void save({ clipboardSuggest: e.target.checked })}
+              onChange={(clipboardSuggest) => void save({ clipboardSuggest })}
             />
-          </label>
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-title">
-          <IconBolt size={17} />
-          {tr.settings.sections.speed}
-        </div>
-        <div className="setting">
-          <div className="label">
-            {tr.settings.speedBoost}
-            <small>{tr.settings.speedBoostHint}</small>
-          </div>
-          <div className="row">
-            {aria2?.installed ? (
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={settings.speedBoost}
-                  onChange={(e) => void save({ speedBoost: e.target.checked })}
-                />
-                {settings.speedBoost ? tr.rail.boostOn : tr.rail.boostOff}
-              </label>
+          )}
+        </Setting>
+      </>
+    ),
+    speed: () => (
+      <>
+        <Setting label={tr.settings.speedBoost} hint={tr.settings.speedBoostHint}>
+          {(id) =>
+            aria2?.installed ? (
+              <Switch
+                labelledBy={id}
+                checked={settings.speedBoost}
+                onChange={(speedBoost) => void save({ speedBoost })}
+              />
             ) : (
               <button
                 className="btn btn-primary"
                 disabled={updating !== null}
                 onClick={() => void install('aria2c')}
               >
-                {updating === 'aria2c' ? tr.options.adding : tr.settings.installAria2}
+                {updating === 'aria2c' ? tr.settings.installing : tr.settings.installAria2}
               </button>
-            )}
-          </div>
-        </div>
-        <div className="setting">
-          <div className="label">
-            {tr.settings.connections}
-            <small>{tr.settings.connectionsHint}</small>
-          </div>
-          <div className="row">
+            )
+          }
+        </Setting>
+        <Setting label={tr.settings.connections} hint={tr.settings.connectionsHint} wide>
+          {(id) => (
+            <>
+              <input
+                type="range"
+                min={1}
+                max={16}
+                value={settings.connections}
+                aria-labelledby={id}
+                onChange={(e) => void save({ connections: Number(e.target.value) })}
+              />
+              <strong className="range-value">{settings.connections}</strong>
+            </>
+          )}
+        </Setting>
+      </>
+    ),
+    subtitles: () => (
+      <>
+        <Setting label={tr.settings.langs} hint={tr.playlist.langsHint} wide>
+          {(id) => (
             <input
-              type="range"
-              min={1}
-              max={16}
-              value={settings.connections}
-              aria-label={tr.settings.connections}
-              onChange={(e) => void save({ connections: Number(e.target.value) })}
-            />
-            <strong style={{ width: 28, textAlign: 'right' }}>{settings.connections}</strong>
-          </div>
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-title">{tr.settings.sections.subtitles}</div>
-        <div className="setting">
-          <div className="label">{tr.settings.langs}</div>
-          <input
-            className="input"
-            value={langs}
-            placeholder={tr.playlist.langsHint}
-            onChange={(e) => setLangs(e.target.value)}
-            onBlur={() => void save({ subtitleLangs: splitLangs(langs) })}
-          />
-        </div>
-        <div className="setting">
-          <div className="label">{tr.settings.autoSubs}</div>
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={settings.autoSubs}
-              onChange={(e) => void save({ autoSubs: e.target.checked })}
-            />
-          </label>
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-title">{tr.settings.sections.naming}</div>
-        <div className="row wrap">
-          <div className="segmented">
-            {(Object.keys(tr.settings.presets) as Array<keyof typeof tr.settings.presets>).map(
-              (k) => (
-                <button
-                  key={k}
-                  aria-pressed={settings.templatePreset === k}
-                  onClick={() => void save({ templatePreset: k })}
-                >
-                  {tr.settings.presets[k]}
-                </button>
-              )
-            )}
-          </div>
-          {settings.templatePreset === 'custom' && (
-            <input
-              className="input grow mono"
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
-              onBlur={() => void save({ customTemplate: custom })}
+              className="input grow"
+              value={langs}
+              aria-labelledby={id}
+              onChange={(e) => setLangs(e.target.value)}
+              onBlur={() => void save({ subtitleLangs: splitLangs(langs) })}
             />
           )}
-        </div>
+        </Setting>
+        <Setting label={tr.settings.autoSubs}>
+          {(id) => (
+            <Switch
+              labelledBy={id}
+              checked={settings.autoSubs}
+              onChange={(autoSubs) => void save({ autoSubs })}
+            />
+          )}
+        </Setting>
+      </>
+    ),
+    naming: () => (
+      <>
+        <Setting label={tr.settings.template}>
+          {(id) => (
+            <Segmented
+              labelledBy={id}
+              value={settings.templatePreset}
+              options={(
+                Object.keys(tr.settings.presets) as Array<keyof typeof tr.settings.presets>
+              ).map((k) => [k, tr.settings.presets[k]] as const)}
+              onChange={(templatePreset) => void save({ templatePreset })}
+            />
+          )}
+        </Setting>
+        {settings.templatePreset === 'custom' && (
+          <input
+            className="input mono template"
+            value={custom}
+            aria-label={tr.settings.presets.custom}
+            onChange={(e) => setCustom(e.target.value)}
+            onBlur={() => void save({ customTemplate: custom })}
+          />
+        )}
         <div className="preview">
           {tr.settings.preview}: <span className="mono">{preview}</span>
         </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-title">
-          {tr.settings.sections.tools}
-          <button
-            className="btn btn-ghost"
-            style={{ marginLeft: 'auto' }}
-            onClick={() => void checkUpdates()}
-          >
-            <IconRetry size={16} />
-            {tr.settings.checkUpdates}
-          </button>
-        </div>
+      </>
+    ),
+    tools: () => (
+      <>
         {binaries.map((b) => {
           const newer = latest[b.name]
           const outdated = b.installed && newer != null && newer !== b.version
           return (
-            <div key={b.name} className="setting">
-              <div className="label">
-                {b.name}
-                <small>{tr.setup.items[b.name]}</small>
-              </div>
-              <div className="row">
-                <span className="grow muted mono">
-                  {b.installed
-                    ? `${tr.settings.installedVersion}: ${b.version ?? '?'}`
-                    : tr.settings.notInstalled}
-                  {newer ? `  ·  ${tr.settings.latestVersion}: ${newer}` : ''}
-                </span>
-                {!b.installed || outdated ? (
-                  <button
-                    className="btn"
-                    disabled={updating !== null}
-                    onClick={() => void install(b.name)}
-                  >
-                    {b.installed ? tr.settings.update : tr.settings.install}
-                  </button>
-                ) : newer ? (
-                  <span style={{ color: 'var(--ok)', fontWeight: 700 }}>
-                    {tr.settings.upToDate}
+            <Setting key={b.name} label={b.name} hint={tr.setup.items[b.name]}>
+              {() => (
+                <>
+                  <span className="muted mono">
+                    {b.installed
+                      ? `${tr.settings.installedVersion}: ${b.version ?? '?'}`
+                      : tr.settings.notInstalled}
+                    {outdated ? ` · ${tr.settings.latestVersion}: ${newer}` : ''}
                   </span>
-                ) : null}
-              </div>
-            </div>
+                  {!b.installed || outdated ? (
+                    <button
+                      className="btn"
+                      disabled={updating !== null}
+                      onClick={() => void install(b.name)}
+                    >
+                      {updating === b.name
+                        ? tr.settings.installing
+                        : b.installed
+                          ? tr.settings.update
+                          : tr.settings.install}
+                    </button>
+                  ) : newer ? (
+                    <strong className="ok-text">{tr.settings.upToDate}</strong>
+                  ) : null}
+                </>
+              )}
+            </Setting>
           )
         })}
+        <div className="panel-foot">
+          <button className="btn btn-ghost" onClick={() => void checkUpdates()}>
+            <IconRetry size={16} />
+            {tr.settings.checkUpdates}
+          </button>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <div className="stack">
+      <nav className="subnav" aria-label={tr.settings.sectionNav}>
+        {(Object.keys(sections) as Section[]).map((k) => (
+          <button
+            key={k}
+            aria-current={section === k ? 'true' : undefined}
+            onClick={() => setSection(k)}
+          >
+            {tr.settings.sections[k]}
+          </button>
+        ))}
+      </nav>
+      {message && (
+        <div className="notice" role="alert">
+          {message}
+        </div>
+      )}
+      <section className="panel settings" aria-label={tr.settings.sections[section]}>
+        {sections[section]()}
       </section>
     </div>
   )

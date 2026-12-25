@@ -23,6 +23,7 @@ type HistoryRow = {
   file_path: string
   url_hash: string
   finished_at: number
+  thumbnail: string | null
 }
 
 export class Store {
@@ -45,6 +46,11 @@ export class Store {
       );
       CREATE INDEX IF NOT EXISTS history_url_hash ON history (url_hash);
     `)
+    // 1.1.0 ve öncesinin veritabanında küçük resim sütunu yoktur.
+    const columns = this.db.pragma('table_info(history)') as { name: string }[]
+    if (!columns.some((c) => c.name === 'thumbnail')) {
+      this.db.exec('ALTER TABLE history ADD COLUMN thumbnail TEXT')
+    }
   }
 
   getSettings(): Settings {
@@ -103,9 +109,9 @@ export class Store {
   addHistory(e: HistoryEntry): void {
     this.db
       .prepare(
-        'INSERT OR REPLACE INTO history (id, title, site, url, file_path, url_hash, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        'INSERT OR REPLACE INTO history (id, title, site, url, file_path, url_hash, finished_at, thumbnail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
       )
-      .run(e.id, e.title, e.site, e.url, e.filePath, e.urlHash, e.finishedAt)
+      .run(e.id, e.title, e.site, e.url, e.filePath, e.urlHash, e.finishedAt, e.thumbnail ?? null)
   }
 
   listHistory(limit = 5000): HistoryEntry[] {
@@ -119,7 +125,8 @@ export class Store {
       url: r.url,
       filePath: r.file_path,
       urlHash: r.url_hash,
-      finishedAt: r.finished_at
+      finishedAt: r.finished_at,
+      ...(r.thumbnail ? { thumbnail: r.thumbnail } : {})
     }))
   }
 

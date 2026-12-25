@@ -44,12 +44,7 @@ export function UpdateBanner({ updates, onInstalled, onDismiss }: Props): React.
           {tr.update.update} {u.name}
         </button>
       ))}
-      <button
-        className="icon-btn"
-        style={{ color: 'inherit' }}
-        title={tr.update.dismiss}
-        onClick={onDismiss}
-      >
+      <button className="icon-btn" title={tr.update.dismiss} onClick={onDismiss}>
         <IconClose size={17} />
       </button>
     </div>

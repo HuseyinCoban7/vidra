@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { HistoryItem } from '../../../shared/types'
+import { siteName } from '../format'
 import { tr } from '../i18n/tr'
 import { IconFolder, IconHistory, IconPlay, IconTrash } from './Icons'
+import { Thumb } from './Thumb'
+
+const when = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
 
 /** `refreshKey` değişince (ör. tamamlanan indirme sayısı) liste yeniden okunur. */
 export function HistoryView({ refreshKey }: { refreshKey: number }): React.JSX.Element {
   const [entries, setEntries] = useState<HistoryItem[]>([])
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
   const [alsoArchive, setAlsoArchive] = useState(false)
 
   const load = (): void => {
@@ -18,8 +22,7 @@ export function HistoryView({ refreshKey }: { refreshKey: number }): React.JSX.E
 
   async function clear(): Promise<void> {
     await window.vidra.history.clear(alsoArchive)
-    setConfirming(false)
-    setAlsoArchive(false)
+    dialog.current?.close()
     load()
   }
 
@@ -59,38 +62,39 @@ export function HistoryView({ refreshKey }: { refreshKey: number }): React.JSX.E
           onChange={(e) => setQuery(e.target.value)}
         />
         <span className="muted">{tr.history.count(shown.length)}</span>
-        {!confirming && (
-          <button className="btn btn-ghost btn-danger" onClick={() => setConfirming(true)}>
-            <IconTrash size={17} />
-            {tr.history.clear}
-          </button>
-        )}
+        <button className="btn btn-ghost btn-danger" onClick={() => dialog.current?.showModal()}>
+          <IconTrash size={17} />
+          {tr.history.clear}
+        </button>
       </div>
 
-      {confirming && (
-        <section className="panel" role="alertdialog" aria-label={tr.history.confirmTitle}>
-          <div className="panel-title">{tr.history.confirmTitle}</div>
-          <p className="muted" style={{ marginTop: -6 }}>
-            {tr.history.confirmText}
-          </p>
-          <label className="check" style={{ marginBottom: 14 }}>
-            <input
-              type="checkbox"
-              checked={alsoArchive}
-              onChange={(e) => setAlsoArchive(e.target.checked)}
-            />
-            {tr.history.alsoArchive}
-          </label>
-          <div className="row">
-            <button className="btn btn-primary" onClick={() => void clear()}>
-              {tr.history.confirm}
-            </button>
-            <button className="btn btn-ghost" onClick={() => setConfirming(false)}>
-              {tr.history.cancel}
-            </button>
-          </div>
-        </section>
-      )}
+      {/* Yerel <dialog>: Esc kapatır, odak içeride kalır ve kapanınca düğmeye döner. */}
+      <dialog
+        ref={dialog}
+        className="dialog"
+        aria-labelledby="clear-title"
+        onClose={() => setAlsoArchive(false)}
+      >
+        <h2 id="clear-title">{tr.history.confirmTitle}</h2>
+        <p className="muted">{tr.history.confirmText}</p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={alsoArchive}
+            onChange={(e) => setAlsoArchive(e.target.checked)}
+          />
+          {tr.history.alsoArchive}
+        </label>
+        <div className="row dialog-actions">
+          <button className="btn btn-ghost" onClick={() => dialog.current?.close()}>
+            {tr.history.cancel}
+          </button>
+          <button className="btn btn-destructive" onClick={() => void clear()}>
+            <IconTrash size={17} />
+            {tr.history.confirm}
+          </button>
+        </div>
+      </dialog>
 
       {error && (
         <div className="notice" role="alert">
@@ -102,11 +106,14 @@ export function HistoryView({ refreshKey }: { refreshKey: number }): React.JSX.E
         {shown.length === 0 && <p className="muted">{tr.history.noMatch}</p>}
         <div className="rows" style={{ maxHeight: 'none', margin: 0 }}>
           {shown.map((e) => (
-            <div key={e.id} className="rowitem">
+            <div key={e.id} className="rowitem hitem">
+              <Thumb src={e.thumbnail}>
+                <IconPlay size={16} />
+              </Thumb>
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="qtitle">{e.title}</div>
                 <div className="qmeta">
-                  {e.site} · {new Date(e.finishedAt).toLocaleString('tr-TR')}
+                  {siteName(e.site)} · {when.format(e.finishedAt)}
                   {e.missing && <span className="bad"> · {tr.history.missing}</span>}
                 </div>
               </div>

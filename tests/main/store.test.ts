@@ -1,3 +1,4 @@
+import Database from 'better-sqlite3'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -110,6 +111,29 @@ test('data persists across reopen', () => {
     const b = new Store(path, defaults)
     expect(b.getSettings().container).toBe('mp4')
     expect(b.listQueue().map((i) => i.id)).toEqual(['q'])
+    b.close()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a history table from an older version gains the thumbnail column and keeps its rows', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vidra-db-'))
+  try {
+    const path = join(dir, 'vidra.db')
+    const old = new Database(path)
+    old.exec(`CREATE TABLE history (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, site TEXT NOT NULL, url TEXT NOT NULL,
+      file_path TEXT NOT NULL, url_hash TEXT NOT NULL, finished_at INTEGER NOT NULL);
+      INSERT INTO history VALUES ('old', 'Eski', 's', 'u', 'f', 'h', 1)`)
+    old.close()
+    for (let i = 0; i < 2; i++) new Store(path, defaults).close() // ikinci açılış da sorunsuz
+    const b = new Store(path, defaults)
+    b.addHistory({ ...entry('new', 2), thumbnail: 'https://i.x/a.jpg' })
+    expect(b.listHistory().map((e) => [e.id, e.thumbnail])).toEqual([
+      ['new', 'https://i.x/a.jpg'],
+      ['old', undefined]
+    ])
     b.close()
   } finally {
     rmSync(dir, { recursive: true, force: true })

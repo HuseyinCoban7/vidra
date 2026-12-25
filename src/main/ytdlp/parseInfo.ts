@@ -38,6 +38,15 @@ function directUrl(e: Raw): string | null {
   return /(Tab|Playlist)$/i.test(str(e.ie_key) ?? '') ? null : url
 }
 
+/** Listedeki satır için küçük bir resim yeter: 480 pikseli aşmayan en büyüğü, yoksa ilki. */
+function smallThumbnail(e: Raw): string | null {
+  const list = (Array.isArray(e.thumbnails) ? e.thumbnails : []).filter(isObj)
+  const small = list
+    .filter((t) => (num(t.width) ?? 0) <= 480 && str(t.url))
+    .sort((a, b) => desc(num(a.width), num(b.width)))
+  return str(small[0]?.url) ?? str(list[0]?.url) ?? str(e.thumbnail)
+}
+
 function parsePlaylist(info: Raw, url: string): AnalyzeResult {
   const entries: PlaylistEntry[] = []
   const raw = Array.isArray(info.entries) ? info.entries : []
@@ -61,7 +70,8 @@ function parsePlaylist(info: Raw, url: string): AnalyzeResult {
       id: str(e.id),
       url: directUrl(e),
       title: str(e.title) ?? `#${index}`,
-      durationSec: num(e.duration)
+      durationSec: num(e.duration),
+      thumbnail: smallThumbnail(e)
     })
   })
   return { kind: 'playlist', url, title: str(info.title) ?? url, entries }

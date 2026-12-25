@@ -13,10 +13,15 @@ import {
   dedupeAudio,
   dedupeVideo,
   formatBytes,
-  formatDuration
+  formatDuration,
+  groupByHeight,
+  siteName
 } from '../format'
 import { tr } from '../i18n/tr'
-import { IconDownload, IconMusic } from './Icons'
+import { AUDIO_FORMATS, CONTAINERS } from '../choices'
+import { Segmented } from './Controls'
+import { IconChevron, IconDownload, IconMusic } from './Icons'
+import { Thumb } from './Thumb'
 
 type Props = {
   info: MediaInfo
@@ -27,20 +32,30 @@ type Props = {
 
 const subKey = (s: SubtitleTrack): string => `${s.lang}|${s.auto ? 1 : 0}`
 
+/** Kapalı listede el ile eklenmiş altyazıların en çok bu kadarı görünür (YouTube 150+ dil sunabiliyor). */
+const SUBS_SHOWN = 12
+
+/** Açılan bölüm alttaki sabit çubuğun arkasında kalmasın. */
+const reveal = (el: HTMLElement | null): void => el?.scrollIntoView({ block: 'nearest' })
+
+const resLabel = (f: VideoFormat): string => (f.height ? `${f.height}p` : f.ext.toUpperCase())
+const sizeLabel = (f: VideoFormat): string =>
+  f.sizeBytes !== null ? `~${formatBytes(f.sizeBytes)}` : tr.options.unknownSize
+
 /** `markAudio`: listede hem sesli hem sessiz biçim varsa sesli olanlar ayırt edilsin. */
-function frameText(f: VideoFormat, markAudio: boolean): { res: string; sub: string } {
-  const res = f.height ? `${f.height}p` : f.ext.toUpperCase()
+function variantLabel(f: VideoFormat, markAudio: boolean): string {
   const parts: string[] = []
+  parts.push(f.vcodec ? codecLabel(f.vcodec) : f.ext.toUpperCase())
   if (f.fps && f.fps > 30) parts.push(`${Math.round(f.fps)} fps`)
-  if (f.vcodec) parts.push(codecLabel(f.vcodec))
   if (markAudio && f.hasAudio) parts.push(tr.options.withAudio)
-  parts.push(f.sizeBytes !== null ? `~${formatBytes(f.sizeBytes)}` : tr.options.unknownSize)
-  return { res, sub: parts.join(' · ') }
+  parts.push(sizeLabel(f))
+  return parts.join(' · ')
 }
 
 export function MediaOptions({ info, source, settings, onQueue }: Props): React.JSX.Element {
   // Aynı görünen tekrarlar elenir (ör. YouTube aynı 240p H264 için birçok akış listeler).
   const videoFormats = useMemo(() => dedupeVideo(info.videoFormats), [info])
+  const groups = useMemo(() => groupByHeight(videoFormats), [videoFormats])
   const audioFormats = useMemo(() => dedupeAudio(info.audioFormats), [info])
   const noVideo = videoFormats.length === 0
   const markAudio = videoFormats.some((f) => f.hasAudio) && videoFormats.some((f) => !f.hasAudio)
@@ -58,6 +73,9 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
           .map(subKey)
       )
   )
+  const [initialSubs] = useState(subs)
+  const [allSubs, setAllSubs] = useState(false)
+  const [advanced, setAdvanced] = useState(false)
   const [container, setContainer] = useState(settings.container)
   const [audioOnly, setAudioOnly] = useState(noVideo)
   const [audioFormat, setAudioFormat] = useState(settings.audioFormat)
@@ -65,6 +83,19 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
   const [busy, setBusy] = useState(false)
 
   const selectedVideo = videoFormats.find((f) => f.id === videoId)
+  const variants = groups.find((g) => g.some((f) => f.id === videoId)) ?? []
+  const manualSubs = info.subtitles.filter((s) => !s.auto).slice(0, SUBS_SHOWN)
+  // Tercih edilen dillerin otomatik altyazısı da kapalı listede durur.
+  const shownSubs = allSubs
+    ? info.subtitles
+    : info.subtitles.filter(
+        (s) =>
+          manualSubs.includes(s) ||
+          settings.subtitleLangs.includes(s.lang) ||
+          subs.has(subKey(s)) ||
+          initialSubs.has(subKey(s))
+      )
+  const hiddenSubs = info.subtitles.length - shownSubs.length
   const ownAudioAllowed = selectedVideo?.hasAudio === true
 
   function pickVideo(id: string): void {
@@ -96,7 +127,8 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
       subtitleLangs: audioOnly ? [] : [...new Set(chosen.map((s) => s.lang))],
       autoSubs: !audioOnly && chosen.some((s) => s.auto),
       outputDir: '',
-      template: ''
+      template: '',
+      ...(info.thumbnail ? { thumbnail: info.thumbnail } : {})
     }
     setBusy(true)
     try {
@@ -109,15 +141,15 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
   return (
     <div className="stack">
       <section className="panel media">
-        {info.thumbnail ? (
-          <img src={info.thumbnail} alt="" referrerPolicy="no-referrer" />
-        ) : (
-          <div className="noimg" />
-        )}
+        <Thumb src={info.thumbnail}>
+          <IconDownload size={28} />
+        </Thumb>
         <div>
           <h2>{info.title}</h2>
           <div className="meta">
-            {[formatDuration(info.durationSec), info.extractor].filter(Boolean).join('  ·  ')}
+            {[formatDuration(info.durationSec), siteName(info.extractor)]
+              .filter(Boolean)
+              .join('  ·  ')}
           </div>
           <label className="field">
             <span>{tr.options.titleLabel}</span>
@@ -130,22 +162,58 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
         <section className="panel">
           <div className="panel-title">{tr.options.video}</div>
           <div className="frames">
-            {videoFormats.map((f) => {
-              const t = frameText(f, markAudio)
+            {groups.map((group) => {
+              // Seçili kutu seçilen codec'in, diğerleri varsayılan biçimin boyutunu gösterir.
+              const picked = group.find((f) => f.id === videoId)
+              const f = picked ?? group[0]
               return (
                 <button
-                  key={f.id}
+                  key={group[0].id}
                   type="button"
                   className="frame"
-                  aria-pressed={videoId === f.id}
-                  onClick={() => pickVideo(f.id)}
+                  aria-pressed={picked !== undefined}
+                  onClick={() => !picked && pickVideo(group[0].id)}
                 >
-                  <span className="res">{t.res}</span>
-                  <span className="sub">{t.sub}</span>
+                  <span className="res">{resLabel(f)}</span>
+                  <span className="sub">
+                    {f.fps && f.fps > 30 ? `${Math.round(f.fps)} fps · ` : ''}
+                    {sizeLabel(f)}
+                  </span>
                 </button>
               )
             })}
           </div>
+          {groups.some((g) => g.length > 1) && (
+            <div className="advanced">
+              <button
+                type="button"
+                className="disclosure"
+                aria-expanded={advanced}
+                onClick={() => setAdvanced((v) => !v)}
+              >
+                <IconChevron size={16} />
+                {tr.options.advanced}
+              </button>
+              {advanced && (
+                <div className="advanced-body" ref={reveal}>
+                  <div className="chips">
+                    {variants.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className="chip"
+                        aria-pressed={videoId === f.id}
+                        onClick={() => pickVideo(f.id)}
+                      >
+                        {variantLabel(f, markAudio)}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="qmeta">{tr.options.codecHint}</p>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -188,7 +256,7 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
             <span className="muted">{tr.options.noSubtitles}</span>
           ) : (
             <div className="chips">
-              {info.subtitles.map((s) => (
+              {shownSubs.map((s) => (
                 <button
                   key={subKey(s)}
                   type="button"
@@ -200,6 +268,11 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
                   {s.auto && <span className="tag">{tr.options.auto}</span>}
                 </button>
               ))}
+              {(hiddenSubs > 0 || allSubs) && (
+                <button type="button" className="chip more" onClick={() => setAllSubs((v) => !v)}>
+                  {allSubs ? tr.options.lessSubs : tr.options.moreSubs(hiddenSubs)}
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -207,18 +280,12 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
 
       <div className="actionbar">
         {!audioOnly && (
-          <div className="segmented" role="group" aria-label={tr.options.container}>
-            {(['mkv', 'mp4'] as const).map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={container === c}
-                onClick={() => setContainer(c)}
-              >
-                {c.toUpperCase()}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label={tr.options.container}
+            value={container}
+            options={CONTAINERS}
+            onChange={setContainer}
+          />
         )}
         <label className="switch">
           <input
@@ -231,18 +298,12 @@ export function MediaOptions({ info, source, settings, onQueue }: Props): React.
           {tr.options.audioOnly}
         </label>
         {audioOnly && (
-          <div className="segmented" role="group" aria-label={tr.settings.audioFormat}>
-            {(['mp3', 'm4a'] as const).map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={audioFormat === c}
-                onClick={() => setAudioFormat(c)}
-              >
-                {c.toUpperCase()}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label={tr.settings.audioFormat}
+            value={audioFormat}
+            options={AUDIO_FORMATS}
+            onChange={setAudioFormat}
+          />
         )}
         <span className="grow" />
         <button className="btn btn-primary btn-big" disabled={busy} onClick={() => void submit()}>

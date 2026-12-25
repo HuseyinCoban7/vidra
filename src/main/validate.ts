@@ -65,6 +65,12 @@ function langs(v: unknown): string[] {
   })
 }
 
+/** Küçük resim süstür: uygun değilse istek reddedilmez, resim atılır. */
+function thumbnail(v: unknown): { thumbnail?: string } {
+  if (typeof v !== 'string' || v.length > 2048 || !URL.canParse(v)) return {}
+  return new URL(v).protocol === 'https:' ? { thumbnail: v } : {}
+}
+
 function bool(v: unknown, what: string): boolean {
   if (typeof v !== 'boolean') throw new Error(`Geçersiz ${what}`)
   return v
@@ -141,7 +147,8 @@ export function sanitizeRequest(v: unknown): DownloadRequest {
     subtitleLangs: langs(v.subtitleLangs),
     autoSubs: bool(v.autoSubs, 'otomatik altyazı'),
     outputDir: '',
-    template: ''
+    template: '',
+    ...thumbnail(v.thumbnail)
   }
 }
 
@@ -181,6 +188,9 @@ export function sanitizeSettingsPatch(v: unknown): Partial<Settings> {
   }
   if (v.clipboardSuggest !== undefined) {
     out.clipboardSuggest = bool(v.clipboardSuggest, 'pano önerisi')
+  }
+  if (v.theme !== undefined) {
+    out.theme = oneOf<Settings['theme']>(v.theme, ['system', 'dark', 'light'], 'tema')
   }
   if (v.connections !== undefined) {
     if (typeof v.connections !== 'number' || !Number.isFinite(v.connections)) {

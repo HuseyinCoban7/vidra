@@ -37,6 +37,7 @@ export type PlaylistEntry = {
   url: string | null
   title: string
   durationSec: number | null
+  thumbnail: string | null
 }
 export type PlaylistInfo = {
   kind: 'playlist'
@@ -72,6 +73,8 @@ export type DownloadRequest = {
   autoSubs: boolean
   outputDir: string
   template: string
+  /** Kuyruk ve geçmişte gösterilen küçük resmin adresi (yalnız https). */
+  thumbnail?: string
 }
 export type Progress = {
   percent: number | null
@@ -104,9 +107,11 @@ export type HistoryEntry = {
   filePath: string
   urlHash: string
   finishedAt: number
+  thumbnail?: string
 }
 /** Arayüze giden kayıt: `missing` dosyanın artık yerinde olmadığını söyler. */
 export type HistoryItem = HistoryEntry & { missing: boolean }
+export type Theme = 'system' | 'dark' | 'light'
 export type Settings = {
   outputDir: string
   container: 'mkv' | 'mp4'
@@ -124,6 +129,8 @@ export type Settings = {
   backgroundDownloads: boolean
   /** Pencere odaklanınca panodaki video bağlantısını önerir. */
   clipboardSuggest: boolean
+  /** 'system': Windows'un açık/koyu ayarını izler. */
+  theme: Theme
 }
 /** aria2c isteğe bağlıdır (hızlandırıcı); diğer üçü uygulamanın çalışması için gerekir. */
 export type BinaryName = 'yt-dlp' | 'ffmpeg' | 'deno' | 'aria2c'

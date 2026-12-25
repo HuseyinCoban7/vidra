@@ -6,14 +6,17 @@ import {
   formatBytes,
   formatDuration,
   formatEta,
+  groupByHeight,
+  siteName,
   videoLabel
 } from '../../src/renderer/src/format'
 
 test('bytes', () => {
-  expect(formatBytes(3.1e9)).toBe('2.9 GB')
+  expect(formatBytes(3.1e9)).toBe('2,9 GB')
   expect(formatBytes(512)).toBe('512 B')
-  expect(formatBytes(1536)).toBe('1.5 KB')
-  expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB')
+  expect(formatBytes(1536)).toBe('1,5 KB')
+  expect(formatBytes(5 * 1024 * 1024)).toBe('5 MB')
+  expect(formatBytes(690.4 * 1024 * 1024)).toBe('690 MB')
   expect(formatBytes(null)).toBe('?')
 })
 
@@ -43,7 +46,7 @@ test('video label', () => {
       tbr: null,
       hasAudio: false
     })
-  ).toBe('2160p60 · VP9 · ~2.9 GB')
+  ).toBe('2160p60 · VP9 · ~2,9 GB')
   expect(
     videoLabel({
       id: '0',
@@ -67,7 +70,7 @@ test('video label', () => {
       tbr: null,
       hasAudio: false
     })
-  ).toBe('1080p · H264 · ~858.3 MB')
+  ).toBe('1080p · H264 · ~858 MB')
 })
 
 const vf = (id: string, over: Partial<VideoFormat> = {}): VideoFormat => ({
@@ -92,6 +95,30 @@ test('dedupes identical-looking video formats, keeping the most informative, ord
     vf('f', { hasAudio: true }) // sesli olan ayrı bir seçenek
   ]
   expect(dedupeVideo(list).map((f) => f.id)).toEqual(['b', 'c', 'e', 'f'])
+})
+
+test('groups formats of one resolution, first one leads; unknown heights stay separate', () => {
+  const list = [
+    vf('a', { height: 1080 }),
+    vf('b', { height: 1080, vcodec: 'vp9' }),
+    vf('c', { height: 720 }),
+    vf('d', { height: null }),
+    vf('e', { height: null })
+  ]
+  expect(groupByHeight(list).map((g) => g.map((f) => f.id))).toEqual([
+    ['a', 'b'],
+    ['c'],
+    ['d'],
+    ['e']
+  ])
+})
+
+test('site names are readable', () => {
+  expect(siteName('youtube')).toBe('YouTube')
+  expect(siteName('www.youtube.com')).toBe('YouTube')
+  expect(siteName('youtu.be')).toBe('YouTube')
+  expect(siteName('Twitter')).toBe('X')
+  expect(siteName('www.ornek.com')).toBe('ornek.com')
 })
 
 test('dedupes identical-looking audio formats', () => {

@@ -1,6 +1,15 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, clipboard, Menu, nativeImage, Notification, Tray } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  Notification,
+  Tray
+} from 'electron'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { CH } from '../shared/ipc'
@@ -34,6 +43,8 @@ function createWindow(): BrowserWindow {
     minHeight: 600,
     title: 'Vidra',
     show: false,
+    // Arayüz çizilene kadar görünen zemin: styles.css'teki --ink ile aynı.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#14132a' : '#eeedf7',
     autoHideMenuBar: true,
     icon,
     webPreferences: {
@@ -119,9 +130,12 @@ async function start(): Promise<void> {
     connections: 8,
     backgroundDownloads: true,
     // Kullanıcı isteği: kopyalanan bağlantı arayüzde görünmesin. Ayarlar'dan açılabilir.
-    clipboardSuggest: false
+    clipboardSuggest: false,
+    theme: 'system'
   }
   const store = new Store(paths.db, defaults)
+  // Arayüz temayı prefers-color-scheme ile izler; başlık çubuğu da birlikte değişir.
+  nativeTheme.themeSource = store.getSettings().theme
   const binaries = new BinaryManager(paths.bin)
   // Kuyruk başlamadan: eski yt-dlp sürümü hâlâ kullanımdayken silinmesin.
   await binaries

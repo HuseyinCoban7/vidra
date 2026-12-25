@@ -109,6 +109,7 @@ export const IconAlert = (p: IconProps): React.JSX.Element =>
 export const IconBolt = (p: IconProps): React.JSX.Element =>
   base(<path d="M13 2 4 14h7l-1 8 9-12h-7z" />, p)
 export const IconBack = (p: IconProps): React.JSX.Element => base(<path d="m15 5-7 7 7 7" />, p)
+export const IconChevron = (p: IconProps): React.JSX.Element => base(<path d="m6 9 6 6 6-6" />, p)
 export const IconForward = (p: IconProps): React.JSX.Element => base(<path d="m9 5 7 7-7 7" />, p)
 export const IconLock = (p: IconProps): React.JSX.Element =>
   base(

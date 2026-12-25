@@ -2,7 +2,14 @@ import { access } from 'node:fs/promises'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
-import { dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import {
+  dialog,
+  ipcMain,
+  nativeTheme,
+  shell,
+  type BrowserWindow,
+  type IpcMainInvokeEvent
+} from 'electron'
 import { CH } from '../shared/ipc'
 import type { BinaryName, BinaryStatus, DownloadRequest, QueueDelta } from '../shared/types'
 import { RELEASE_PAGE } from './appUpdate'
@@ -275,6 +282,7 @@ export function registerIpc(d: IpcDeps): void {
   handle(CH.settingsGet, () => d.store.getSettings())
   handle(CH.settingsSet, (_e, patch) => {
     const next = d.store.setSettings(sanitizeSettingsPatch(patch))
+    nativeTheme.themeSource = next.theme
     d.queue.kick() // eşzamanlı indirme sayısı artırıldıysa yeni indirmeler hemen başlasın
     return next
   })

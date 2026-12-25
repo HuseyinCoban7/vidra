@@ -65,4 +65,4 @@ Mimari: Electron ana süreci (`src/main`) alt süreç olarak `yt-dlp`/`ffmpeg` �
 
 ## Arka planda indirme
 
-İndirme sürerken pencere kapatılırsa Vidra görev çubuğu tepsisinde çalışmaya devam eder; biten ya da başarısız olan indirmeler Windows bildirimiyle haber verilir. Hepsi bitince uygulama kendiliğinden kapanır. Tepsi simgesinden pencere açılır ya da "Çık" ile kapatılır (çıkarken indirmeler duraklatılır, yeniden açınca kaldığı yerden sürer). Ayarlar → İndirme'den kapatılabilir. Ağ koparsa indirme 5, 15 ve 45 sn sonra kendiliğinden yeniden denenir.
+İndirme sürerken pencere kapatılırsa Vidra görev çubuğu tepsisinde çalışmaya devam eder; biten ya da başarısız olan indirmeler Windows bildirimiyle haber verilir. Hepsi bitince uygulama kendiliğinden kapanır. Tepsi simgesinden pencere açılır ya da "Çık" ile kapatılır (çıkarken indirmeler duraklatılır, yeniden açınca kaldığı yerden sürer). Ayarlar → Genel'den kapatılabilir. Ağ koparsa indirme 5, 15 ve 45 sn sonra kendiliğinden yeniden denenir.

@@ -161,6 +161,30 @@ test('pause then resume', async () => {
   expect(q.list()[0].status).toBe('running')
 })
 
+test('a paused item keeps its percent, also after a restart, but not its speed', async () => {
+  const q = make()
+  const it = q.add(req(1))
+  runs[0].emit('VIDRA_PROGRESS {"status":"downloading","downloaded_bytes":50,"total_bytes":200}')
+  const before = q.get(it.id)?.progress?.percent
+  runs[0].kill.mockImplementation(async () => runs[0].exit(null))
+  await q.pause(it.id)
+  await flush()
+  expect(before).toBeGreaterThan(0)
+  expect(q.get(it.id)?.progress).toMatchObject({ percent: before, speed: null, eta: null })
+  const reopened = make()
+  reopened.restore()
+  expect(reopened.get(it.id)?.progress?.percent).toBe(before)
+})
+
+test('the thumbnail follows the item into history', async () => {
+  const q = make()
+  q.add({ ...req(1), thumbnail: 'https://i.x/a.jpg' })
+  runs[0].emit('VIDRA_FILE "D:\\\\a.mkv"')
+  runs[0].exit(0)
+  await flush()
+  expect(store.listHistory()[0].thumbnail).toBe('https://i.x/a.jpg')
+})
+
 test('remove kills a running item and forgets it', async () => {
   const q = make()
   const it = q.add(req(1))
