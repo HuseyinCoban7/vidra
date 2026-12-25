@@ -27,7 +27,7 @@ Hangi siteden ne indirdiğiniz ve içeriğin telif durumu sizin sorumluluğunuzd
 **Gereken sistem:** Windows 10 ya da Windows 11, 64 bit.
 
 1. [Releases](../../releases/latest) sayfasından `Vidra-Setup-<sürüm>.exe` dosyasını indirip çalıştırın (yönetici izni gerekmez). Başlat menüsünde **Vidra** görünür; görev çubuğuna sabitleyebilirsiniz.
-2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir (**Ek bilgi → Yine de çalıştır**). İndirdiğiniz dosyanın değiştirilmediğini, sürüm notlarındaki SHA-256 değeriyle karşılaştırarak doğrulayabilirsiniz: `Get-FileHash .\Vidra-Setup-1.1.0.exe`
+2. Kod imzası yoktur; ilk kurulumda Windows SmartScreen uyarı verebilir (**Ek bilgi → Yine de çalıştır**). İndirdiğiniz dosyanın değiştirilmediğini, sürüm notlarındaki SHA-256 değeriyle karşılaştırarak doğrulayabilirsiniz: `Get-FileHash .\Vidra-Setup-1.2.0.exe`
 3. İlk açılışta yardımcı programlar indirilir (aşağıda; aria2c isteğe bağlı).
 
 ## Yardımcı programlar ve güvenlik
